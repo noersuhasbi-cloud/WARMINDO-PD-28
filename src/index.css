@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@theme {
+  --color-crimson: #B91C1C;
+  --color-crimson-deep: #881337;
+  --color-crimson-soft: #FEF2F2;
+  --color-gold: #F59E0B;
+  --color-gold-bright: #FBBF24;
+  --color-gold-soft: #FFFBEB;
+  --color-cream: #FFFBF2;
+  --color-cream-dark: #F7EFE0;
+  --color-espresso: #1F120D;
+  --color-espresso-muted: #6B574C;
+  --color-hairline: #E7DCCB;
+  --color-emerald-brand: #15803D;
+  --color-blue-brand: #1D4ED8;
+  --color-amber-brand: #D97706;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-offset: 2px;
+  }
+
+  :focus-visible {
+    outline: 2px solid #B91C1C;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom thin scrollbars for POS desktop panes */
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  background: #D9CBB5;
+  border-radius: 9999px;
+}
+.scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background: #BBA78A;
+}
+
+/* Hide scrollbars on horizontal category strip */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print layout strictly targets the thermal receipt container */
+@media print {
+  @page {
+    margin: 4mm;
+    size: auto;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-receipt-print,
+  #thermal-receipt-print * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-print {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  #thermal-receipt-print[data-paper="58mm"] {
+    max-width: 58mm !important;
+  }
+
+  #thermal-receipt-print[data-paper="80mm"] {
+    max-width: 80mm !important;
+  }
+}
+
+/* Bottom sheet subtle slide-up transition */
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeInFast {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInFast 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

@@ -1,0 +1,477 @@
+import { useMemo, useState } from 'react';
+import {
+  ClipboardList,
+  Receipt,
+  Printer,
+  Trash2,
+  CreditCard,
+  Edit3,
+  Search,
+  Plus,
+  Loader2,
+} from 'lucide-react';
+import { useWarkop } from '../store/useWarkopStore';
+import type { OpenBill, PaymentMethod, Transaction } from '../types';
+import {
+  calcCartTotals,
+  formatDateTime,
+  formatRp,
+  timeAgoShort,
+} from '../utils/format';
+import { CheckoutModal } from './CheckoutModal';
+import { ReceiptModal } from './ReceiptModal';
+
+interface BillsViewProps {
+  onLoadBillToCart: (bill: OpenBill) => void;
+  onGoToKasir: () => void;
+  onGoToShift: () => void;
+}
+
+export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsViewProps) {
+  const {
+    state,
+    activeShift,
+    isLoading,
+    isSubmitting,
+    completeCheckout,
+    deleteOpenBill,
+    voidTransaction,
+    updateSettings,
+  } = useWarkop();
+
+  const [subTab, setSubTab] = useState<'open' | 'history'>('open');
+  const [search, setSearch] = useState('');
+  const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
+  const [payingBill, setPayingBill] = useState<OpenBill | null>(null);
+  const [previewBill, setPreviewBill] = useState<OpenBill | null>(null);
+  const [previewTx, setPreviewTx] = useState<Transaction | null>(null);
+  const [confirmDeleteBillId, setConfirmDeleteBillId] = useState<string | null>(null);
+  const [confirmVoidTxId, setConfirmVoidTxId] = useState<string | null>(null);
+
+  const filteredHistory = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return state.transactions.filter((tx) => {
+      if (methodFilter !== 'all' && tx.paymentMethod !== methodFilter) return false;
+      if (q) {
+        const hay = `${tx.invoiceNo} ${tx.customerOrTable} ${tx.items.map((i) => i.name).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [state.transactions, search, methodFilter]);
+
+  const handleConfirmBillCheckout = async (data: {
+    paymentMethod: PaymentMethod;
+    cashReceived: number;
+    customerOrTable: string;
+    customerPhone: string;
+    note: string;
+  }) => {
+    if (!payingBill || isSubmitting) return;
+    const tx = await completeCheckout({
+      items: payingBill.items,
+      orderType: payingBill.orderType,
+      customerOrTable: data.customerOrTable || payingBill.tableOrName,
+      customerPhone: data.customerPhone,
+      discountType: payingBill.discountType,
+      discountValue: payingBill.discountValue,
+      paymentMethod: data.paymentMethod,
+      cashReceived: data.cashReceived,
+      note: data.note || payingBill.note,
+      sourceOpenBillId: payingBill.id,
+    });
+    if (tx) {
+      setPayingBill(null);
+      setPreviewTx(tx);
+    }
+  };
+
+  return (
+    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
+            Bill Aktif &amp; Riwayat
+          </h1>
+          <p className="text-xs md:text-sm text-espresso-muted mt-0.5">
+            {state.openBills.length} open bill berjalan · {state.transactions.length} transaksi tercatat
+          </p>
+        </div>
+
+        <div className="inline-flex p-1 bg-cream-dark rounded-xl self-start">
+          <button
+            type="button"
+            onClick={() => setSubTab('open')}
+            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+              subTab === 'open'
+                ? 'bg-white text-crimson shadow-sm'
+                : 'text-espresso-muted hover:text-espresso'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Open Bill ({state.openBills.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('history')}
+            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+              subTab === 'history'
+                ? 'bg-white text-crimson shadow-sm'
+                : 'text-espresso-muted hover:text-espresso'
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            <span>Riwayat</span>
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'open' ? (
+        isLoading && state.openBills.length === 0 ? (
+          <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center flex flex-col items-center gap-2 text-espresso-muted">
+            <Loader2 className="w-6 h-6 animate-spin text-crimson" />
+            <p className="text-sm">Memuat open bill dari Cloud SQL...</p>
+          </div>
+        ) : state.openBills.length === 0 ? (
+          <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-cream-dark flex items-center justify-center text-amber-brand mx-auto mb-3">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-bold text-espresso">Belum ada Open Bill aktif</h2>
+            <p className="text-sm text-espresso-muted mt-1 max-w-sm mx-auto leading-relaxed">
+              Pesanan meja yang belum dibayar bisa disimpan sementara dari halaman Kasir agar mudah ditambah atau dilunasi nanti.
+            </p>
+            <button
+              type="button"
+              onClick={onGoToKasir}
+              className="mt-5 min-h-[44px] px-5 rounded-xl bg-crimson hover:bg-crimson-deep text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Buat Pesanan di Kasir</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {state.openBills.map((bill) => {
+              const totals = calcCartTotals(bill.items, bill.discountType, bill.discountValue);
+              const qtyTotal = bill.items.reduce((s, i) => s + i.qty, 0);
+              const confirmingDelete = confirmDeleteBillId === bill.id;
+              return (
+                <div
+                  key={bill.id}
+                  className="rounded-2xl border border-hairline bg-white p-4 flex flex-col justify-between gap-4 hover:shadow-md transition-shadow"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-base font-bold text-espresso truncate">
+                          {bill.tableOrName}
+                        </h3>
+                        <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
+                          {bill.billCode} · {bill.orderType === 'dine_in' ? 'Makan Sini' : 'Bungkus'} ·{' '}
+                          {timeAgoShort(bill.updatedAt)}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-amber-brand shrink-0">
+                        Belum Lunas
+                      </span>
+                    </div>
+
+                    <div className="border-t border-b border-hairline py-2.5 space-y-1.5 text-xs">
+                      {bill.items.slice(0, 5).map((item) => (
+                        <div key={item.lineId} className="flex justify-between gap-2">
+                          <span className="text-espresso truncate">
+                            <span className="font-mono font-bold tabular-nums">{item.qty}x</span>{' '}
+                            {item.name}
+                            {item.modifierLabel ? ` (${item.modifierLabel})` : ''}
+                          </span>
+                          <span className="font-mono tabular-nums text-espresso-muted shrink-0">
+                            {formatRp((item.basePrice + item.modifierPrice) * item.qty)}
+                          </span>
+                        </div>
+                      ))}
+                      {bill.items.length > 5 && (
+                        <p className="text-espresso-muted italic">
+                          +{bill.items.length - 5} item lainnya
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs text-espresso-muted">{qtyTotal} porsi · Total</span>
+                      <span className="font-mono text-lg font-extrabold tabular-nums text-crimson">
+                        {formatRp(totals.total)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {confirmingDelete ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-crimson-soft border border-crimson/25 p-2.5">
+                      <span className="text-xs font-semibold text-crimson-deep">
+                        Batalkan bill ini?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteBillId(null)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-espresso bg-white border border-hairline cursor-pointer"
+                        >
+                          Tidak
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            void (async () => {
+                              await deleteOpenBill(bill.id);
+                              setConfirmDeleteBillId(null);
+                            })();
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-crimson disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          {isSubmitting ? 'Menghapus...' : 'Ya, Hapus'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onLoadBillToCart(bill)}
+                        title="Tambah / Edit Pesanan"
+                        className="min-h-[42px] px-2 rounded-xl border border-hairline bg-cream text-espresso text-xs font-semibold flex items-center justify-center gap-1 hover:bg-cream-dark transition-colors cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewBill(bill)}
+                        title="Cetak Bill Sementara"
+                        className="min-h-[42px] px-2 rounded-xl border border-hairline bg-cream text-espresso text-xs font-semibold flex items-center justify-center gap-1 hover:bg-cream-dark transition-colors cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Cetak</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteBillId(bill.id)}
+                        title="Batalkan Open Bill"
+                        className="min-h-[42px] px-2 rounded-xl border border-hairline bg-white text-espresso-muted hover:text-crimson hover:bg-crimson-soft text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayingBill(bill)}
+                        className="min-h-[42px] px-2 rounded-xl bg-crimson hover:bg-crimson-deep text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Bayar</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-espresso-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nomor struk, pelanggan, atau nama menu..."
+                className="w-full min-h-[44px] rounded-xl border border-hairline bg-white pl-10 pr-4 text-sm text-espresso focus:border-crimson"
+              />
+            </div>
+            <div className="inline-flex p-1 bg-white border border-hairline rounded-xl self-start">
+              {(
+                [
+                  { k: 'all', label: 'Semua' },
+                  { k: 'tunai', label: 'Tunai' },
+                  { k: 'qris', label: 'QRIS' },
+                  { k: 'kasbon', label: 'Kasbon' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.k}
+                  type="button"
+                  onClick={() => setMethodFilter(m.k)}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    methodFilter === m.k
+                      ? 'bg-crimson text-white'
+                      : 'text-espresso-muted hover:text-espresso'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isLoading && state.transactions.length === 0 ? (
+            <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center flex flex-col items-center gap-2 text-espresso-muted">
+              <Loader2 className="w-6 h-6 animate-spin text-crimson" />
+              <p className="text-sm">Memuat riwayat transaksi dari Cloud SQL...</p>
+            </div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center">
+              <Receipt className="w-8 h-8 text-espresso-muted mx-auto mb-2.5" />
+              <h2 className="text-base font-bold text-espresso">Belum ada transaksi</h2>
+              <p className="text-sm text-espresso-muted mt-1">
+                {state.transactions.length === 0
+                  ? 'Transaksi yang sudah dibayar atau disimpan sebagai kasbon akan muncul di sini.'
+                  : 'Tidak ada transaksi yang cocok dengan filter pencarian.'}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-hairline bg-white overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-cream border-b border-hairline text-xs text-espresso-muted">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Struk · Waktu</th>
+                      <th className="py-3 px-4 font-semibold">Pelanggan</th>
+                      <th className="py-3 px-4 font-semibold">Metode · Status</th>
+                      <th className="py-3 px-4 font-semibold text-right">Total</th>
+                      <th className="py-3 px-4 font-semibold text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {filteredHistory.map((tx) => {
+                      const methodColor =
+                        tx.paymentMethod === 'tunai'
+                          ? 'text-emerald-brand'
+                          : tx.paymentMethod === 'qris'
+                            ? 'text-blue-brand'
+                            : 'text-amber-brand';
+                      const statusLabel =
+                        tx.paymentMethod === 'kasbon'
+                          ? tx.kasbonStatus === 'paid'
+                            ? 'Kasbon Lunas'
+                            : tx.kasbonStatus === 'partial'
+                              ? 'Cicilan'
+                              : 'Belum Lunas'
+                          : 'Lunas';
+                      const confirming = confirmVoidTxId === tx.id;
+
+                      return (
+                        <tr key={tx.id} className="hover:bg-cream/50 transition-colors">
+                          <td className="py-3 px-4">
+                            <p className="font-mono text-xs font-bold text-espresso tabular-nums">
+                              {tx.invoiceNo}
+                            </p>
+                            <p className="text-xs text-espresso-muted">
+                              {formatDateTime(tx.createdAt)}
+                            </p>
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-semibold text-espresso">{tx.customerOrTable}</p>
+                            <p className="text-xs text-espresso-muted">
+                              {tx.items.reduce((s, i) => s + i.qty, 0)} item ·{' '}
+                              {tx.orderType === 'dine_in' ? 'Makan Sini' : 'Bungkus'}
+                            </p>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`text-xs font-bold ${methodColor}`}>
+                              {tx.paymentMethod.toUpperCase()}
+                            </span>
+                            <span className="text-xs text-espresso-muted"> · {statusLabel}</span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-espresso whitespace-nowrap">
+                            {formatRp(tx.total)}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {confirming ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmVoidTxId(null)}
+                                  className="px-2 py-1 rounded-md text-xs font-semibold border border-hairline bg-white cursor-pointer"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => {
+                                    void (async () => {
+                                      await voidTransaction(tx.id);
+                                      setConfirmVoidTxId(null);
+                                    })();
+                                  }}
+                                  className="px-2 py-1 rounded-md text-xs font-semibold bg-crimson text-white disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                  {isSubmitting ? '...' : 'Hapus'}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTx(tx)}
+                                  title="Lihat / Cetak Struk"
+                                  className="min-w-[36px] min-h-[36px] rounded-lg inline-flex items-center justify-center text-espresso-muted hover:text-crimson hover:bg-crimson-soft transition-colors cursor-pointer"
+                                >
+                                  <Printer className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmVoidTxId(tx.id)}
+                                  title="Hapus Transaksi"
+                                  className="min-w-[36px] min-h-[36px] rounded-lg inline-flex items-center justify-center text-espresso-muted hover:text-crimson hover:bg-crimson-soft transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {payingBill && (
+        <CheckoutModal
+          items={payingBill.items}
+          orderType={payingBill.orderType}
+          customerOrTable={payingBill.tableOrName}
+          discountType={payingBill.discountType}
+          discountValue={payingBill.discountValue}
+          hasActiveShift={Boolean(activeShift)}
+          isSubmitting={isSubmitting}
+          onGoOpenShift={() => {
+            setPayingBill(null);
+            onGoToShift();
+          }}
+          onClose={() => setPayingBill(null)}
+          onConfirm={(data) => void handleConfirmBillCheckout(data)}
+        />
+      )}
+
+      {(previewTx || previewBill) && (
+        <ReceiptModal
+          transaction={previewTx}
+          openBill={previewBill}
+          settings={state.settings}
+          onChangePaperWidth={(paperWidth) => updateSettings({ paperWidth })}
+          onClose={() => {
+            setPreviewTx(null);
+            setPreviewBill(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

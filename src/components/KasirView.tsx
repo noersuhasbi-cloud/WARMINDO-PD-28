@@ -1,0 +1,594 @@
+import { useMemo, useState } from 'react';
+import {
+  Search,
+  Plus,
+  UtensilsCrossed,
+  ChevronRight,
+  SlidersHorizontal,
+  Star,
+  Loader2,
+} from 'lucide-react';
+import { CATEGORY_IMAGES, MENU_CATEGORIES } from '../data/seed';
+import { useWarkop } from '../store/useWarkopStore';
+import type {
+  MenuCategory,
+  MenuItem,
+  OpenBill,
+  OrderItem,
+  OrderType,
+  PaymentMethod,
+  Transaction,
+} from '../types';
+import { calcCartTotals, formatRp, generateId } from '../utils/format';
+import { CartPanel } from './CartPanel';
+import { CheckoutModal } from './CheckoutModal';
+import { ModifierModal } from './ModifierModal';
+import { ReceiptModal } from './ReceiptModal';
+
+interface KasirViewProps {
+  cart: OrderItem[];
+  setCart: React.Dispatch<React.SetStateAction<OrderItem[]>>;
+  orderType: OrderType;
+  setOrderType: (t: OrderType) => void;
+  customerOrTable: string;
+  setCustomerOrTable: (v: string) => void;
+  discountType: 'rp' | 'percent';
+  setDiscountType: (t: 'rp' | 'percent') => void;
+  discountValue: number;
+  setDiscountValue: (v: number) => void;
+  editingBill: OpenBill | null;
+  onClearEditingBill: () => void;
+  onGoToShift: () => void;
+}
+
+export function KasirView({
+  cart,
+  setCart,
+  orderType,
+  setOrderType,
+  customerOrTable,
+  setCustomerOrTable,
+  discountType,
+  setDiscountType,
+  discountValue,
+  setDiscountValue,
+  editingBill,
+  onClearEditingBill,
+  onGoToShift,
+}: KasirViewProps) {
+  const {
+    state,
+    activeShift,
+    isLoading,
+    isSubmitting,
+    completeCheckout,
+    saveOpenBill,
+    updateSettings,
+    pushToast,
+  } = useWarkop();
+
+  const [category, setCategory] = useState<'Semua' | MenuCategory>('Semua');
+  const [search, setSearch] = useState('');
+  const [modifierTarget, setModifierTarget] = useState<MenuItem | null>(null);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [showMobileCart, setShowMobileCart] = useState(false);
+  const [receiptTx, setReceiptTx] = useState<Transaction | null>(null);
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+
+  const categoryList = useMemo(() => {
+    const custom = state.settings.menuCategories;
+    return custom && custom.length > 0 ? custom : [...MENU_CATEGORIES];
+  }, [state.settings.menuCategories]);
+
+  const tableShortcuts = useMemo(() => {
+    const indoor = Math.max(0, Math.min(50, state.settings.indoorTableCount ?? 15));
+    const outdoor = Math.max(0, Math.min(50, state.settings.outdoorTableCount ?? 5));
+    const list: string[] = [];
+    for (let i = 1; i <= indoor; i += 1) list.push(`Meja ${i}`);
+    for (let i = 1; i <= outdoor; i += 1) list.push(`Luar ${i}`);
+    return list;
+  }, [state.settings.indoorTableCount, state.settings.outdoorTableCount]);
+
+  const quickMenus = useMemo(() => {
+    const ids = state.settings.quickCheckoutMenuIds ?? [];
+    return ids
+      .map((id) => state.menu.find((m) => m.id === id && m.isAvailable))
+      .filter((m): m is MenuItem => Boolean(m))
+      .slice(0, 3);
+  }, [state.settings.quickCheckoutMenuIds, state.menu]);
+
+  const activeCategory =
+    category === 'Semua' || categoryList.includes(category) ? category : 'Semua';
+
+  const filteredMenu = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return state.menu.filter((item) => {
+      if (activeCategory !== 'Semua' && item.category !== activeCategory) return false;
+      if (q && !item.name.toLowerCase().includes(q) && !item.category.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [state.menu, activeCategory, search]);
+
+  const { total } = calcCartTotals(cart, discountType, discountValue);
+  const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+
+  const qtyByMenuId = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const line of cart) {
+      map[line.menuId] = (map[line.menuId] ?? 0) + line.qty;
+    }
+    return map;
+  }, [cart]);
+
+  const addDirectItem = (item: MenuItem) => {
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (l) => l.menuId === item.id && !l.modifierLabel && !l.note
+      );
+      if (idx >= 0) {
+        return prev.map((l, i) => {
+          if (i !== idx) return l;
+          const nextQty = l.qty + 1;
+          const unitHpp = l.baseHpp + l.modifierHpp;
+          return {
+            ...l,
+            qty: nextQty,
+            unitPriceSnapshot: l.basePrice + l.modifierPrice,
+            unitHppSnapshot: unitHpp,
+            totalHppSnapshot: unitHpp * nextQty,
+          };
+        });
+      }
+      return [
+        ...prev,
+        {
+          lineId: generateId('line'),
+          menuId: item.id,
+          name: item.name,
+          category: item.category,
+          qty: 1,
+          basePrice: item.sellPrice,
+          baseHpp: item.hpp,
+          modifierLabel: '',
+          modifierPrice: 0,
+          modifierHpp: 0,
+          unitPriceSnapshot: item.sellPrice,
+          unitHppSnapshot: item.hpp,
+          totalHppSnapshot: item.hpp,
+          note: '',
+        },
+      ];
+    });
+    pushToast('Masuk keranjang', 'success', item.name);
+  };
+
+  const handleTapMenu = (item: MenuItem) => {
+    if (!item.isAvailable) {
+      pushToast('Stok habis', 'warning', `${item.name} sedang dinonaktifkan.`);
+      return;
+    }
+    if (
+      item.modifierType === 'mie' ||
+      item.modifierType === 'roti' ||
+      item.modifierType === 'minuman'
+    ) {
+      setModifierTarget(item);
+      return;
+    }
+    addDirectItem(item);
+  };
+
+  const handleAddModifierItem = (orderItem: OrderItem) => {
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (l) =>
+          l.menuId === orderItem.menuId &&
+          l.modifierLabel === orderItem.modifierLabel &&
+          l.note === orderItem.note
+      );
+      if (idx >= 0) {
+        return prev.map((l, i) => {
+          if (i !== idx) return l;
+          const nextQty = l.qty + orderItem.qty;
+          const unitHpp = l.baseHpp + l.modifierHpp;
+          return {
+            ...l,
+            qty: nextQty,
+            unitPriceSnapshot: l.basePrice + l.modifierPrice,
+            unitHppSnapshot: unitHpp,
+            totalHppSnapshot: unitHpp * nextQty,
+          };
+        });
+      }
+      return [...prev, orderItem];
+    });
+    setModifierTarget(null);
+    pushToast(
+      'Masuk keranjang',
+      'success',
+      orderItem.modifierLabel ? `${orderItem.name} (${orderItem.modifierLabel})` : orderItem.name
+    );
+  };
+
+  const handleUpdateQty = (lineId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((l) => {
+          if (l.lineId !== lineId) return l;
+          const nextQty = l.qty + delta;
+          const unitHpp = l.baseHpp + l.modifierHpp;
+          return {
+            ...l,
+            qty: nextQty,
+            unitPriceSnapshot: l.basePrice + l.modifierPrice,
+            unitHppSnapshot: unitHpp,
+            totalHppSnapshot: unitHpp * Math.max(0, nextQty),
+          };
+        })
+        .filter((l) => l.qty > 0)
+    );
+  };
+
+  const handleRemoveLine = (lineId: string) => {
+    setCart((prev) => prev.filter((l) => l.lineId !== lineId));
+  };
+
+  const resetCart = () => {
+    setCart([]);
+    setCustomerOrTable('');
+    setDiscountType('rp');
+    setDiscountValue(0);
+    setOrderType('dine_in');
+    onClearEditingBill();
+    setShowMobileCart(false);
+  };
+
+  const handleSaveOpenBill = async () => {
+    if (cart.length === 0 || isSubmitting) return;
+    const saved = await saveOpenBill({
+      existingBillId: editingBill?.id ?? null,
+      tableOrName: customerOrTable,
+      orderType,
+      items: cart,
+      discountType,
+      discountValue,
+      note: editingBill?.note ?? '',
+    });
+    if (saved) resetCart();
+  };
+
+  const handleConfirmCheckout = async (data: {
+    paymentMethod: PaymentMethod;
+    cashReceived: number;
+    customerOrTable: string;
+    customerPhone: string;
+    note: string;
+  }) => {
+    if (isSubmitting) return;
+    const tx = await completeCheckout({
+      items: cart,
+      orderType,
+      customerOrTable: data.customerOrTable,
+      customerPhone: data.customerPhone,
+      discountType,
+      discountValue,
+      paymentMethod: data.paymentMethod,
+      cashReceived: data.cashReceived,
+      note: data.note,
+      sourceOpenBillId: editingBill?.id ?? null,
+    });
+    if (tx) {
+      setShowCheckout(false);
+      setShowMobileCart(false);
+      setReceiptTx(tx);
+      resetCart();
+    }
+  };
+
+  return (
+    <div className="flex flex-col md:flex-row md:h-screen md:overflow-hidden">
+      {/* Left: Catalog (65% on desktop) */}
+      <section className="flex-1 md:w-[65%] flex flex-col md:h-full md:overflow-hidden min-w-0">
+        {/* Search & Category toolbar */}
+        <div className="sticky top-0 z-20 bg-cream/95 backdrop-blur-md border-b border-hairline px-4 md:px-6 pt-3.5 pb-3 space-y-3 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-lg md:text-xl font-extrabold text-espresso tracking-tight truncate">
+                Kasir Warkop PD 28
+              </h1>
+              <p className="text-xs text-espresso-muted truncate">
+                {activeShift
+                  ? `Shift aktif: ${activeShift.cashierName} · ${filteredMenu.length} menu tampil`
+                  : `Shift belum dibuka · ${filteredMenu.length} menu siap dijual`}
+              </p>
+            </div>
+            {!activeShift && (
+              <button
+                type="button"
+                onClick={onGoToShift}
+                className="min-h-[38px] px-3 rounded-xl border border-gold bg-gold-soft text-espresso text-xs font-semibold hover:bg-gold/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Buka Shift
+              </button>
+            )}
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 text-espresso-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari Indomie, kopi, gorengan, roti bakar..."
+              className="w-full min-h-[44px] rounded-xl border border-hairline bg-white pl-10 pr-4 text-sm text-espresso placeholder:text-espresso-muted/65 focus:border-crimson transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(['Semua', ...categoryList] as const).map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-crimson text-white shadow-sm'
+                      : 'bg-white border border-hairline text-espresso-muted hover:text-espresso hover:border-espresso/30'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Menu Grid */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-4 pb-36 md:pb-6 scrollbar-subtle">
+          {isLoading ? (
+            <div className="py-16 flex flex-col items-center justify-center gap-2 text-espresso-muted">
+              <Loader2 className="w-6 h-6 animate-spin text-crimson" />
+              <p className="text-sm font-medium">Memuat katalog menu...</p>
+            </div>
+          ) : filteredMenu.length === 0 ? (
+            <div className="py-16 text-center">
+              <UtensilsCrossed className="w-8 h-8 text-espresso-muted mx-auto mb-2.5" />
+              <p className="text-sm font-semibold text-espresso">
+                {state.menu.length === 0 ? 'Belum ada menu di database' : 'Menu tidak ditemukan'}
+              </p>
+              <p className="text-xs text-espresso-muted mt-1">
+                {state.menu.length === 0
+                  ? 'Tambahkan menu beserta HPP melalui Pengaturan → Menu, Topping & HPP.'
+                  : 'Coba ubah kata kunci pencarian atau pilih kategori Semua.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+              {filteredMenu.map((item) => {
+                const countInCart = qtyByMenuId[item.id] ?? 0;
+                const imgSrc = CATEGORY_IMAGES[item.imageKey];
+                const hasError = imgErrors[item.imageKey];
+                const hasModifier = item.modifierType !== 'none';
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTapMenu(item)}
+                    className={`group text-left rounded-2xl border bg-white overflow-hidden flex flex-col transition-all duration-150 cursor-pointer active:scale-[0.98] ${
+                      !item.isAvailable
+                        ? 'opacity-55 border-hairline'
+                        : countInCart > 0
+                          ? 'border-crimson ring-1 ring-crimson/20 shadow-sm'
+                          : 'border-hairline hover:border-crimson/40 hover:shadow-md'
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3] w-full bg-cream-dark overflow-hidden">
+                      {!hasError ? (
+                        <img
+                          src={imgSrc}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setImgErrors((prev) => ({ ...prev, [item.imageKey]: true }))
+                          }
+                          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-cream-dark to-gold-soft flex items-center justify-center text-espresso-muted">
+                          <UtensilsCrossed className="w-7 h-7" />
+                        </div>
+                      )}
+                      {item.isBestSeller && item.isAvailable && (
+                        <span
+                          aria-label="Menu favorit"
+                          className="absolute top-2 left-2 w-6 h-6 rounded-full bg-gold text-espresso flex items-center justify-center shadow-sm"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-espresso" />
+                        </span>
+                      )}
+                      {countInCart > 0 && (
+                        <span className="absolute top-2 right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-crimson text-white font-mono text-xs font-bold tabular-nums flex items-center justify-center shadow-sm">
+                          {countInCart}
+                        </span>
+                      )}
+                      {!item.isAvailable && (
+                        <div className="absolute inset-0 bg-espresso/55 flex items-center justify-center">
+                          <span className="text-xs font-bold text-white tracking-wide">
+                            Habis
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3 flex-1 flex flex-col justify-between gap-2 w-full">
+                      <div>
+                        <p className="text-[13.5px] font-bold text-espresso leading-snug line-clamp-2">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] text-espresso-muted mt-0.5 flex items-center gap-1 truncate">
+                          {hasModifier ? (
+                            <>
+                              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                              <span>
+                                {item.modifierType === 'mie'
+                                  ? 'Pedas · Telur'
+                                  : item.modifierType === 'minuman'
+                                    ? 'Varian minuman'
+                                    : 'Pilih rasa'}
+                              </span>
+                            </>
+                          ) : (
+                            <span>{item.category}</span>
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 pt-1">
+                        <span className="font-mono text-sm font-extrabold tabular-nums text-crimson">
+                          {formatRp(item.sellPrice)}
+                        </span>
+                        <span className="w-7 h-7 rounded-lg bg-cream-dark group-hover:bg-crimson group-hover:text-white text-espresso flex items-center justify-center transition-colors shrink-0">
+                          <Plus className="w-4 h-4" />
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Right: Sticky Desktop Cart (35%) */}
+      <aside className="hidden md:flex md:w-[35%] lg:w-[360px] xl:w-[400px] shrink-0 border-l border-hairline md:h-full md:overflow-hidden flex-col bg-white">
+        <CartPanel
+          items={cart}
+          orderType={orderType}
+          customerOrTable={customerOrTable}
+          discountType={discountType}
+          discountValue={discountValue}
+          editingBillCode={editingBill?.billCode}
+          isSubmitting={isSubmitting}
+          onChangeOrderType={setOrderType}
+          onChangeCustomer={setCustomerOrTable}
+          onChangeDiscountType={setDiscountType}
+          onChangeDiscountValue={setDiscountValue}
+          onUpdateQty={handleUpdateQty}
+          onRemoveLine={handleRemoveLine}
+          onClearCart={resetCart}
+          onSaveOpenBill={() => void handleSaveOpenBill()}
+          onOpenCheckout={() => setShowCheckout(true)}
+          tableShortcuts={tableShortcuts}
+        />
+      </aside>
+
+      {/* Mobile Floating Cart Bar */}
+      {totalQty > 0 && (
+        <div className="md:hidden fixed left-3 right-3 bottom-[72px] z-30 animate-sheet-up">
+          <button
+            type="button"
+            onClick={() => setShowMobileCart(true)}
+            className="w-full min-h-[52px] px-4 rounded-2xl bg-crimson hover:bg-crimson-deep text-white shadow-xl flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="min-w-[26px] h-[26px] px-1.5 rounded-lg bg-gold text-espresso font-mono text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0">
+                {totalQty}
+              </span>
+              <span className="text-sm font-bold truncate">
+                {editingBill ? editingBill.billCode : 'Lihat Keranjang'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="font-mono text-sm font-extrabold tabular-nums text-gold-bright">
+                {formatRp(total)}
+              </span>
+              <ChevronRight className="w-4 h-4 text-gold-bright" />
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Cart Bottom Sheet */}
+      {showMobileCart && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-espresso/55 backdrop-blur-[2px] animate-fade-in"
+          onClick={() => setShowMobileCart(false)}
+        >
+          <div
+            className="w-full h-[88vh] rounded-t-3xl overflow-hidden bg-white shadow-2xl animate-sheet-up flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 bg-hairline rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
+            <div className="flex-1 min-h-0">
+              <CartPanel
+                items={cart}
+                orderType={orderType}
+                customerOrTable={customerOrTable}
+                discountType={discountType}
+                discountValue={discountValue}
+                editingBillCode={editingBill?.billCode}
+                isSubmitting={isSubmitting}
+                onChangeOrderType={setOrderType}
+                onChangeCustomer={setCustomerOrTable}
+                onChangeDiscountType={setDiscountType}
+                onChangeDiscountValue={setDiscountValue}
+                onUpdateQty={handleUpdateQty}
+                onRemoveLine={handleRemoveLine}
+                onClearCart={resetCart}
+                onSaveOpenBill={() => void handleSaveOpenBill()}
+                onOpenCheckout={() => setShowCheckout(true)}
+                onCloseMobileSheet={() => setShowMobileCart(false)}
+                tableShortcuts={tableShortcuts}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modifierTarget && (
+        <ModifierModal
+          item={modifierTarget}
+          onClose={() => setModifierTarget(null)}
+          onConfirm={handleAddModifierItem}
+        />
+      )}
+
+      {showCheckout && (
+        <CheckoutModal
+          items={cart}
+          orderType={orderType}
+          customerOrTable={customerOrTable}
+          discountType={discountType}
+          discountValue={discountValue}
+          hasActiveShift={Boolean(activeShift)}
+          isSubmitting={isSubmitting}
+          quickMenus={quickMenus}
+          onQuickAddMenu={addDirectItem}
+          onGoOpenShift={() => {
+            setShowCheckout(false);
+            setShowMobileCart(false);
+            onGoToShift();
+          }}
+          onClose={() => setShowCheckout(false)}
+          onConfirm={(data) => void handleConfirmCheckout(data)}
+        />
+      )}
+
+      {receiptTx && (
+        <ReceiptModal
+          transaction={receiptTx}
+          settings={state.settings}
+          isFreshCheckout
+          onChangePaperWidth={(paperWidth) => updateSettings({ paperWidth })}
+          onClose={() => setReceiptTx(null)}
+        />
+      )}
+    </div>
+  );
+}

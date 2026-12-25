@@ -1,0 +1,6 @@
+{
+  "name": "WARKOP PD 28 - WARMINDO",
+  "description": "Aplikasi web Point of Sale (POS) dan Laporan Keuangan lengkap untuk Warkop PD 28 Warmindo dengan manajemen open bill, kasbon, shift kasir, HPP otomatis, dan cetak struk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
