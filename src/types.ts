@@ -18,6 +18,7 @@ export interface MenuItem {
   isBestSeller?: boolean;
   isAvailable: boolean;
   isQuickCheckout?: boolean;
+  imageUrl?: string | null;
   isDemo?: boolean;
 }
 

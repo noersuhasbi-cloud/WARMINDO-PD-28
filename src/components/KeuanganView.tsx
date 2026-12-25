@@ -12,9 +12,10 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-import { Download, FileSpreadsheet, TrendingUp, BarChart3, Loader2, CloudOff, Clock } from 'lucide-react';
+import { Download, FileSpreadsheet, FileBarChart2, TrendingUp, BarChart3, Loader2, CloudOff, Clock } from 'lucide-react';
 import { useWarkop } from '../store/useWarkopStore';
 import type { ApiReportSummary } from '../services/cloudSqlApi';
+import { ExecutivePdfModal } from './ExecutivePdfModal';
 import {
   exportCsv,
   formatDateShort,
@@ -42,6 +43,7 @@ export function KeuanganView() {
   const [customEnd, setCustomEnd] = useState(getTodayKey());
   const [summary, setSummary] = useState<ApiReportSummary | null>(null);
   const [loadingReport, setLoadingReport] = useState(false);
+  const [showExecutivePdf, setShowExecutivePdf] = useState(false);
 
   const pendingLocalCount = useMemo(
     () => syncQueue.filter((q) => q.isDemo === isDemoMode).length,
@@ -264,6 +266,14 @@ export function KeuanganView() {
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Export Laba Rugi</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowExecutivePdf(true)}
+            className="min-h-[40px] px-3.5 rounded-xl bg-gold hover:bg-gold-bright text-espresso border border-crimson-deep/20 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm transition-all cursor-pointer"
+          >
+            <FileBarChart2 className="w-4 h-4 text-crimson-deep" />
+            <span>Export PDF Eksekutif</span>
           </button>
         </div>
       </div>
@@ -591,6 +601,23 @@ export function KeuanganView() {
           )}
         </div>
       </div>
+
+      {showExecutivePdf && (
+        <ExecutivePdfModal
+          transactions={state.transactions}
+          cashEntries={state.cashEntries}
+          shifts={state.shifts}
+          menus={state.menu}
+          settings={state.settings}
+          isDemoMode={isDemoMode}
+          pendingSyncCount={pendingLocalCount}
+          activeStartKey={dateBounds.start}
+          activeEndKey={dateBounds.end}
+          onClose={() => setShowExecutivePdf(false)}
+          onSuccessToast={(msg) => pushToast(msg, 'success')}
+          onErrorToast={(msg) => pushToast(msg, 'error')}
+        />
+      )}
     </div>
   );
 }

@@ -36,6 +36,7 @@ export const menus = pgTable(
     modifierType: text('modifier_type').notNull().default('none'), // none | mie | roti | minuman
     modifierGroup: text('modifier_group').notNull().default('none'),
     imageKey: text('image_key').notNull().default('mie'), // mie | bubur | roti | gorengan | kopi
+    imageUrl: text('image_url'),
     isBestSeller: boolean('is_best_seller').notNull().default(false),
     isAvailable: boolean('is_available').notNull().default(true),
     isQuickCheckout: boolean('is_quick_checkout').notNull().default(false),

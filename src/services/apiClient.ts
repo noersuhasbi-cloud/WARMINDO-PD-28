@@ -62,6 +62,7 @@ export interface ApiMenu {
   modifier_type: 'none' | 'mie' | 'roti' | 'minuman';
   modifier_group?: string;
   image_key: 'mie' | 'bubur' | 'roti' | 'gorengan' | 'kopi';
+  image_url?: string | null;
   is_best_seller: boolean;
   is_available: boolean;
   is_quick_checkout?: boolean;
@@ -330,6 +331,18 @@ export const apiClient = {
     request<{ deleted: boolean; id: string }>(`/api/menus/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+  bulkImportMenus: (body: {
+    is_demo: boolean;
+    duplicate_mode: 'update' | 'skip';
+    items: (Omit<ApiMenu, 'created_at' | 'updated_at'> & { id?: string })[];
+  }) =>
+    request<{ inserted: number; updated: number; skipped: number; menus: ApiMenu[] }>(
+      '/api/menus/bulk-import',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    ),
 
   getModifiers: (isDemo = false) =>
     request<{ modifiers: ApiModifier[] }>(`/api/modifiers?is_demo=${isDemo ? 'true' : 'false'}`),

@@ -42,6 +42,19 @@ function parseBoolQuery(value: unknown, fallback = false): boolean {
   return fallback;
 }
 
+function sanitizeImageUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 450_000 ? trimmed : null;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed.length <= 2048 ? trimmed : null;
+  }
+  return null;
+}
+
 function wibDateParts(date: Date) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: WIB_TZ,
@@ -129,6 +142,7 @@ function mapMenuRow(row: typeof menus.$inferSelect) {
     modifier_type: row.modifierType,
     modifier_group: row.modifierGroup,
     image_key: row.imageKey,
+    image_url: row.imageUrl ?? null,
     is_best_seller: row.isBestSeller,
     is_available: row.isAvailable,
     is_quick_checkout: row.isQuickCheckout,
@@ -330,7 +344,7 @@ function handleDbError(res: Response, label: string, error: unknown) {
 }
 
 const app = express();
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // CORS headers for cross-origin POS clients
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -459,6 +473,14 @@ app.post('/api/menus', async (req: Request, res: Response) => {
     const isDemo = parseBoolQuery(req.body?.is_demo ?? req.body?.isDemo, false);
     const clientId = isUuid(req.body?.id) ? req.body.id : undefined;
 
+    const hasImageUrlField =
+      req.body !== null &&
+      typeof req.body === 'object' &&
+      ('image_url' in req.body || 'imageUrl' in req.body);
+    const imageUrl = hasImageUrlField
+      ? sanitizeImageUrl(req.body?.image_url ?? req.body?.imageUrl)
+      : null;
+
     const values = {
       ...(clientId ? { id: clientId } : {}),
       name,
@@ -469,6 +491,7 @@ app.post('/api/menus', async (req: Request, res: Response) => {
       modifierType,
       modifierGroup: String(req.body?.modifier_group ?? modifierType),
       imageKey,
+      ...(hasImageUrlField ? { imageUrl } : {}),
       isBestSeller: Boolean(req.body?.is_best_seller ?? req.body?.isBestSeller),
       isAvailable: req.body?.is_available ?? req.body?.isAvailable ?? true,
       isQuickCheckout: Boolean(req.body?.is_quick_checkout ?? req.body?.isQuickCheckout),
@@ -490,6 +513,7 @@ app.post('/api/menus', async (req: Request, res: Response) => {
           modifierType: values.modifierType,
           modifierGroup: values.modifierGroup,
           imageKey: values.imageKey,
+          ...(hasImageUrlField ? { imageUrl } : {}),
           isBestSeller: values.isBestSeller,
           isAvailable: values.isAvailable,
           isQuickCheckout: values.isQuickCheckout,
@@ -502,6 +526,163 @@ app.post('/api/menus', async (req: Request, res: Response) => {
     res.status(201).json({ menu: mapMenuRow(created) });
   } catch (error) {
     handleDbError(res, 'POST /api/menus', error);
+  }
+});
+
+app.post('/api/menus/bulk-import', async (req: Request, res: Response) => {
+  try {
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ error: 'Tidak ada baris menu valid untuk diimpor.' });
+      return;
+    }
+    if (rawItems.length > 500) {
+      res.status(400).json({ error: 'Maksimal 500 menu per sekali impor.' });
+      return;
+    }
+    const isDemo = parseBoolQuery(req.body?.is_demo ?? req.body?.isDemo, false);
+    const duplicateMode = req.body?.duplicate_mode === 'skip' ? 'skip' : 'update';
+
+    const pool = createPool();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const existingRes = await client.query(
+        `SELECT id, name, category FROM menus WHERE is_demo = $1`,
+        [isDemo]
+      );
+      const existingByKey = new Map<string, string>();
+      for (const row of existingRes.rows) {
+        const key = `${String(row.name).trim().toLowerCase()}::${String(row.category).trim().toLowerCase()}`;
+        existingByKey.set(key, String(row.id));
+      }
+
+      let inserted = 0;
+      let updated = 0;
+      let skipped = 0;
+      const savedMenus: Record<string, unknown>[] = [];
+
+      for (const item of rawItems) {
+        const name = String(item?.name ?? '').trim();
+        const category = String(item?.category ?? '').trim();
+        const sellPrice = toInt(item?.sell_price ?? item?.sellPrice, 0);
+        const hpp = toInt(item?.hpp, 0);
+        if (!name || !category || sellPrice <= 0) {
+          skipped += 1;
+          continue;
+        }
+        const mtRaw = String(item?.modifier_group ?? item?.modifier_type ?? 'none').toLowerCase();
+        const modifierType = ['none', 'mie', 'roti', 'minuman'].includes(mtRaw) ? mtRaw : 'none';
+        const ikRaw = String(item?.image_key ?? item?.imageKey ?? 'mie');
+        const imageKey = ['mie', 'bubur', 'roti', 'gorengan', 'kopi'].includes(ikRaw) ? ikRaw : 'mie';
+        const hasImageUrl = item !== null && typeof item === 'object' && ('image_url' in item || 'imageUrl' in item);
+        const imageUrl = hasImageUrl ? sanitizeImageUrl(item?.image_url ?? item?.imageUrl) : null;
+        const isAvailable = item?.is_available ?? item?.isAvailable ?? true;
+        const isBestSeller = Boolean(item?.is_best_seller ?? item?.isBestSeller);
+        const isQuickCheckout = Boolean(item?.is_quick_checkout ?? item?.isQuickCheckout);
+        const sortOrder = toInt(item?.sort_order ?? item?.sortOrder, 0);
+
+        const matchKey = `${name.toLowerCase()}::${category.toLowerCase()}`;
+        const existingId = existingByKey.get(matchKey);
+
+        if (existingId) {
+          if (duplicateMode === 'skip') {
+            skipped += 1;
+            continue;
+          }
+          const updRes = await client.query(
+            `UPDATE menus SET
+               sell_price = $2,
+               hpp = $3,
+               modifier_type = $4,
+               modifier_group = $4,
+               image_key = $5,
+               image_url = CASE WHEN $6::boolean THEN $7 ELSE image_url END,
+               is_available = $8,
+               is_best_seller = $9,
+               is_quick_checkout = $10,
+               updated_at = NOW()
+             WHERE id = $1 AND is_demo = $11
+             RETURNING id, name, category, sort_order, sell_price, hpp, modifier_type, modifier_group,
+                       image_key, image_url, is_best_seller, is_available, is_quick_checkout, is_demo,
+                       created_at, updated_at`,
+            [
+              existingId,
+              sellPrice,
+              hpp,
+              modifierType,
+              imageKey,
+              hasImageUrl && imageUrl !== null,
+              imageUrl,
+              Boolean(isAvailable),
+              isBestSeller,
+              isQuickCheckout,
+              isDemo,
+            ]
+          );
+          if (updRes.rows[0]) {
+            savedMenus.push(updRes.rows[0]);
+            updated += 1;
+          }
+        } else {
+          const newId = isUuid(item?.id) ? item.id : crypto.randomUUID();
+          const insRes = await client.query(
+            `INSERT INTO menus (
+               id, name, category, sort_order, sell_price, hpp, modifier_type, modifier_group,
+               image_key, image_url, is_best_seller, is_available, is_quick_checkout, is_demo, updated_at
+             )
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               name = EXCLUDED.name,
+               category = EXCLUDED.category,
+               sell_price = EXCLUDED.sell_price,
+               hpp = EXCLUDED.hpp,
+               modifier_type = EXCLUDED.modifier_type,
+               modifier_group = EXCLUDED.modifier_group,
+               image_key = EXCLUDED.image_key,
+               image_url = COALESCE(EXCLUDED.image_url, menus.image_url),
+               is_best_seller = EXCLUDED.is_best_seller,
+               is_available = EXCLUDED.is_available,
+               is_quick_checkout = EXCLUDED.is_quick_checkout,
+               updated_at = NOW()
+             RETURNING id, name, category, sort_order, sell_price, hpp, modifier_type, modifier_group,
+                       image_key, image_url, is_best_seller, is_available, is_quick_checkout, is_demo,
+                       created_at, updated_at`,
+            [
+              newId,
+              name,
+              category,
+              sortOrder,
+              sellPrice,
+              hpp,
+              modifierType,
+              imageKey,
+              imageUrl,
+              isBestSeller,
+              Boolean(isAvailable),
+              isQuickCheckout,
+              isDemo,
+            ]
+          );
+          if (insRes.rows[0]) {
+            existingByKey.set(matchKey, String(insRes.rows[0].id));
+            savedMenus.push(insRes.rows[0]);
+            inserted += 1;
+          }
+        }
+      }
+
+      await client.query('COMMIT');
+      res.status(200).json({ inserted, updated, skipped, menus: savedMenus });
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    handleDbError(res, 'POST /api/menus/bulk-import', error);
   }
 });
 
@@ -534,6 +715,9 @@ app.put('/api/menus/:id', async (req: Request, res: Response) => {
     if (req.body?.image_key !== undefined || req.body?.imageKey !== undefined) {
       const ik = String(req.body.image_key ?? req.body.imageKey);
       if (['mie', 'bubur', 'roti', 'gorengan', 'kopi'].includes(ik)) updates.imageKey = ik;
+    }
+    if ('image_url' in (req.body ?? {}) || 'imageUrl' in (req.body ?? {})) {
+      updates.imageUrl = sanitizeImageUrl(req.body?.image_url ?? req.body?.imageUrl);
     }
     if (req.body?.is_best_seller !== undefined || req.body?.isBestSeller !== undefined) {
       updates.isBestSeller = Boolean(req.body.is_best_seller ?? req.body.isBestSeller);

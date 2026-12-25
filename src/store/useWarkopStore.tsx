@@ -64,6 +64,7 @@ import type {
   Transaction,
 } from '../types';
 import { calcCartTotals, generateId, generateUuid, toLocalDateKey } from '../utils/format';
+import type { ParsedMenuImportRow } from '../utils/menuExcel';
 
 interface CheckoutPayload {
   items: OrderItem[];
@@ -173,6 +174,11 @@ interface WarkopContextValue {
   toggleMenuAvailability: (menuId: string) => Promise<boolean>;
   toggleMenuFavorite: (menuId: string) => Promise<boolean>;
   deleteMenuItem: (menuId: string) => Promise<boolean>;
+  bulkImportMenus: (params: {
+    rows: ParsedMenuImportRow[];
+    duplicateMode: 'update' | 'skip';
+    newCategories: string[];
+  }) => Promise<{ inserted: number; updated: number; skipped: number; quickCapped: boolean } | null>;
   createModifierItem: (input: {
     groupName: ModifierGroupName;
     modifierType: ModifierGroupType;
@@ -214,6 +220,7 @@ function mapApiMenu(m: ApiMenu): MenuItem {
     hpp: m.hpp,
     modifierType: (m.modifier_type || m.modifier_group || 'none') as ModifierType,
     imageKey: (m.image_key || 'mie') as ImageKey,
+    imageUrl: m.image_url ?? null,
     isBestSeller: m.is_best_seller,
     isAvailable: m.is_available,
     isQuickCheckout: m.is_quick_checkout,
@@ -1626,7 +1633,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           };
         });
 
-        const payload = {
+        const payload: Omit<ApiMenu, 'created_at' | 'updated_at'> & { id: string } = {
           id,
           name: item.name,
           category: item.category,
@@ -1636,6 +1643,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           modifier_type: item.modifierType,
           modifier_group: item.modifierType,
           image_key: item.imageKey,
+          ...('imageUrl' in item ? { image_url: item.imageUrl ?? null } : {}),
           is_best_seller: Boolean(item.isBestSeller),
           is_available: item.isAvailable,
           is_quick_checkout: Boolean(item.isQuickCheckout),
@@ -1689,6 +1697,249 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       return upsertMenuItem({ ...target, isBestSeller: !target.isBestSeller });
     },
     [state.menu, upsertMenuItem]
+  );
+
+  const bulkImportMenus = useCallback(
+    async ({
+      rows,
+      duplicateMode,
+      newCategories,
+    }: {
+      rows: ParsedMenuImportRow[];
+      duplicateMode: 'update' | 'skip';
+      newCategories: string[];
+    }): Promise<{ inserted: number; updated: number; skipped: number; quickCapped: boolean } | null> => {
+      if (isSubmitting || rows.length === 0) return null;
+      setIsSubmitting(true);
+      try {
+        const isDemo = isDemoRef.current;
+        const existingByKey = new Map<string, MenuItem>();
+        for (const m of state.menu) {
+          existingByKey.set(`${m.name.trim().toLowerCase()}::${m.category.trim().toLowerCase()}`, m);
+        }
+
+        const mergedCategories = [...state.settings.menuCategories];
+        const catLower = new Set(mergedCategories.map((c) => c.trim().toLowerCase()));
+        let addedCatCount = 0;
+        for (const c of newCategories) {
+          const clean = c.trim();
+          if (clean && !catLower.has(clean.toLowerCase())) {
+            mergedCategories.push(clean);
+            catLower.add(clean.toLowerCase());
+            addedCatCount += 1;
+          }
+        }
+
+        let inserted = 0;
+        let updated = 0;
+        let skipped = 0;
+        let quickCount = 0;
+        let quickCapped = false;
+        const newQuickIds: string[] = [];
+
+        const nextMenusMap = new Map<string, MenuItem>(state.menu.map((m) => [m.id, m]));
+        const apiItems: (Omit<ApiMenu, 'created_at' | 'updated_at'> & { id: string })[] = [];
+
+        for (const row of rows) {
+          if (row.status !== 'valid') continue;
+          const matchKey = `${row.name.trim().toLowerCase()}::${row.category.trim().toLowerCase()}`;
+          const existing = existingByKey.get(matchKey);
+
+          let wantQuick = row.isQuickCheckout;
+          if (wantQuick) {
+            quickCount += 1;
+            if (quickCount > 3) {
+              wantQuick = false;
+              quickCapped = true;
+            }
+          }
+
+          if (existing) {
+            if (duplicateMode === 'skip') {
+              skipped += 1;
+              continue;
+            }
+            const nextImageUrl =
+              row.hasImageUrlColumn && row.imageUrl !== null ? row.imageUrl : existing.imageUrl ?? null;
+            const updatedItem: MenuItem = {
+              ...existing,
+              name: row.name,
+              category: row.category,
+              sellPrice: row.sellPrice,
+              hpp: row.hpp,
+              modifierType: row.modifierGroup,
+              imageKey: row.imageKey,
+              imageUrl: nextImageUrl,
+              isAvailable: row.isAvailable,
+              isBestSeller: row.isBestSeller,
+              isQuickCheckout: wantQuick,
+              isDemo,
+            };
+            nextMenusMap.set(existing.id, updatedItem);
+            if (wantQuick) newQuickIds.push(existing.id);
+            apiItems.push({
+              id: existing.id,
+              name: updatedItem.name,
+              category: updatedItem.category,
+              sort_order: updatedItem.sortOrder ?? 0,
+              sell_price: updatedItem.sellPrice,
+              hpp: updatedItem.hpp,
+              modifier_type: updatedItem.modifierType,
+              modifier_group: updatedItem.modifierType,
+              image_key: updatedItem.imageKey,
+              ...(row.hasImageUrlColumn && row.imageUrl !== null ? { image_url: row.imageUrl } : {}),
+              is_best_seller: Boolean(updatedItem.isBestSeller),
+              is_available: updatedItem.isAvailable,
+              is_quick_checkout: Boolean(updatedItem.isQuickCheckout),
+              is_demo: isDemo,
+            });
+            updated += 1;
+          } else {
+            const newId = generateUuid();
+            const createdItem: MenuItem = {
+              id: newId,
+              name: row.name,
+              category: row.category,
+              sortOrder: nextMenusMap.size,
+              sellPrice: row.sellPrice,
+              hpp: row.hpp,
+              modifierType: row.modifierGroup,
+              imageKey: row.imageKey,
+              imageUrl: row.imageUrl ?? null,
+              isAvailable: row.isAvailable,
+              isBestSeller: row.isBestSeller,
+              isQuickCheckout: wantQuick,
+              isDemo,
+            };
+            existingByKey.set(matchKey, createdItem);
+            nextMenusMap.set(newId, createdItem);
+            if (wantQuick) newQuickIds.push(newId);
+            apiItems.push({
+              id: newId,
+              name: createdItem.name,
+              category: createdItem.category,
+              sort_order: createdItem.sortOrder ?? 0,
+              sell_price: createdItem.sellPrice,
+              hpp: createdItem.hpp,
+              modifier_type: createdItem.modifierType,
+              modifier_group: createdItem.modifierType,
+              image_key: createdItem.imageKey,
+              image_url: createdItem.imageUrl ?? null,
+              is_best_seller: Boolean(createdItem.isBestSeller),
+              is_available: createdItem.isAvailable,
+              is_quick_checkout: Boolean(createdItem.isQuickCheckout),
+              is_demo: isDemo,
+            });
+            inserted += 1;
+          }
+        }
+
+        // Keep existing quick checkout selections if Excel didn't specify any, otherwise merge capped to 3
+        const finalQuickIds =
+          newQuickIds.length > 0
+            ? Array.from(new Set([...newQuickIds, ...state.settings.quickCheckoutMenuIds])).slice(0, 3)
+            : state.settings.quickCheckoutMenuIds;
+
+        const nextMenus = Array.from(nextMenusMap.values()).map((m) => ({
+          ...m,
+          isQuickCheckout: finalQuickIds.includes(m.id),
+        }));
+
+        const nextSettings: StoreSettings = {
+          ...state.settings,
+          menuCategories: mergedCategories,
+          quickCheckoutMenuIds: finalQuickIds,
+        };
+
+        const settingsChanged =
+          addedCatCount > 0 ||
+          finalQuickIds.join(',') !== state.settings.quickCheckoutMenuIds.join(',');
+
+        setState((prev) => ({
+          ...prev,
+          menu: nextMenus,
+          settings: settingsChanged ? nextSettings : prev.settings,
+        }));
+
+        let synced = false;
+        if (isOnline && apiItems.length > 0) {
+          try {
+            const res = await apiClient.bulkImportMenus({
+              is_demo: isDemo,
+              duplicate_mode: duplicateMode,
+              items: apiItems,
+            });
+            if (res.menus?.length) {
+              const serverMap = new Map(res.menus.map((m) => [m.id, mapApiMenu(m)]));
+              setState((prev) => ({
+                ...prev,
+                menu: prev.menu.map((m) => serverMap.get(m.id) ?? m),
+              }));
+            }
+            synced = true;
+          } catch {
+            synced = false;
+          }
+        }
+
+        if (!synced && apiItems.length > 0) {
+          for (const item of apiItems) {
+            queueMutation({
+              queueId: generateUuid(),
+              action: 'UPSERT_MENU',
+              entityId: item.id,
+              label: `Menu: ${item.name}`,
+              amount: item.sell_price,
+              createdAt: new Date().toISOString(),
+              isDemo,
+              payload: item,
+            });
+          }
+        }
+
+        if (settingsChanged) {
+          let settingsSynced = false;
+          if (isOnline) {
+            try {
+              await apiClient.updateSettings(nextSettings);
+              settingsSynced = true;
+            } catch {
+              settingsSynced = false;
+            }
+          }
+          if (!settingsSynced) {
+            queueMutation({
+              queueId: generateUuid(),
+              action: 'UPSERT_SETTINGS',
+              entityId: 'default',
+              label: 'Pengaturan Kategori & Quick Menu',
+              amount: 0,
+              createdAt: new Date().toISOString(),
+              isDemo: false,
+              payload: { settings: nextSettings },
+            });
+          }
+        }
+
+        const descParts = [
+          addedCatCount > 0 ? `+${addedCatCount} kategori baru` : '',
+          skipped > 0 ? `${skipped} dilewati` : '',
+          quickCapped ? 'tombol cepat dibatasi 3 menu pertama' : '',
+          !synced && apiItems.length > 0 ? 'masuk antrean offline' : '',
+        ].filter(Boolean);
+
+        pushToast(
+          `Berhasil impor: ${inserted} menu baru, ${updated} menu diperbarui`,
+          quickCapped ? 'warning' : 'success',
+          descParts.join(' · ') || undefined
+        );
+
+        return { inserted, updated, skipped, quickCapped };
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [isSubmitting, isOnline, state.menu, state.settings, queueMutation, pushToast]
   );
 
   const deleteMenuItem = useCallback(
@@ -2044,6 +2295,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       toggleMenuAvailability,
       toggleMenuFavorite,
       deleteMenuItem,
+      bulkImportMenus,
       createModifierItem,
       updateModifierItem,
       deleteModifierItem,
@@ -2098,6 +2350,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       toggleMenuAvailability,
       toggleMenuFavorite,
       deleteMenuItem,
+      bulkImportMenus,
       createModifierItem,
       updateModifierItem,
       deleteModifierItem,

@@ -46,6 +46,7 @@ export async function autoMigrateDatabase() {
         sell_price INTEGER NOT NULL DEFAULT 0,
         hpp INTEGER NOT NULL DEFAULT 0,
         image_key TEXT NOT NULL DEFAULT 'mie',
+        image_url TEXT,
         is_available BOOLEAN NOT NULL DEFAULT TRUE,
         is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
         is_quick_checkout BOOLEAN NOT NULL DEFAULT FALSE,
@@ -142,6 +143,8 @@ export async function autoMigrateDatabase() {
         is_demo BOOLEAN NOT NULL DEFAULT FALSE
       );
     `);
+
+    await client.query(`ALTER TABLE menus ADD COLUMN IF NOT EXISTS image_url TEXT;`);
 
     const indexes = [
       `CREATE INDEX IF NOT EXISTS idx_shifts_demo_status ON shifts (is_demo, status);`,

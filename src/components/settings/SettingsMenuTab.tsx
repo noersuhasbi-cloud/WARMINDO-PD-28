@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Edit3,
@@ -12,6 +12,9 @@ import {
   UtensilsCrossed,
   Tag,
   Layers,
+  FileSpreadsheet,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
 import { useWarkop } from '../../store/useWarkopStore';
 import type {
@@ -22,6 +25,8 @@ import type {
   ModifierType,
 } from '../../types';
 import { formatRp } from '../../utils/format';
+import { compressMenuImage } from '../../utils/imageCompress';
+import { MenuImportModal } from './MenuImportModal';
 
 function guessImageKey(cat: string): ImageKey {
   const lower = cat.toLowerCase();
@@ -44,6 +49,8 @@ interface MenuFormState {
   showCalc: boolean;
   modifierType: ModifierType;
   imageKey: ImageKey;
+  imageUrl: string | null;
+  imageSizeKb: number | null;
   isBestSeller: boolean;
   isAvailable: boolean;
 }
@@ -53,7 +60,9 @@ export function SettingsMenuTab() {
     state,
     modifiers,
     isSubmitting,
+    isDemoMode,
     upsertMenuItem,
+    bulkImportMenus,
     toggleMenuAvailability,
     toggleMenuFavorite,
     deleteMenuItem,
@@ -69,6 +78,9 @@ export function SettingsMenuTab() {
   const [catFilter, setCatFilter] = useState<string>('Semua');
   const [menuForm, setMenuForm] = useState<MenuFormState | null>(null);
   const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [compressingImage, setCompressingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Category state
   const categories = state.settings.menuCategories;
@@ -120,6 +132,8 @@ export function SettingsMenuTab() {
       showCalc: false,
       modifierType: 'none',
       imageKey: guessImageKey(firstCat),
+      imageUrl: null,
+      imageSizeKb: null,
       isBestSeller: false,
       isAvailable: true,
     });
@@ -138,9 +152,38 @@ export function SettingsMenuTab() {
       showCalc: false,
       modifierType: item.modifierType,
       imageKey: item.imageKey,
+      imageUrl: item.imageUrl ?? null,
+      imageSizeKb: null,
       isBestSeller: Boolean(item.isBestSeller),
       isAvailable: item.isAvailable,
     });
+  };
+
+  const handlePickMenuImage = async (file: File | undefined) => {
+    if (!file || !menuForm) return;
+    setCompressingImage(true);
+    try {
+      const compressed = await compressMenuImage(file);
+      setMenuForm((prev) =>
+        prev
+          ? {
+              ...prev,
+              imageUrl: compressed.dataUrl,
+              imageSizeKb: Math.max(1, Math.round(compressed.sizeBytes / 1024)),
+            }
+          : null
+      );
+      pushToast('Gambar siap disimpan', 'success', `${Math.max(1, Math.round(compressed.sizeBytes / 1024))} KB · ${compressed.width}×${compressed.height}px`);
+    } catch (err) {
+      pushToast(
+        'Gagal memproses gambar',
+        'error',
+        err instanceof Error ? err.message : 'Pastikan file berupa gambar PNG/JPG/WebP maks. 5 MB.'
+      );
+    } finally {
+      setCompressingImage(false);
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
   };
 
   const applyHppCalc = (mainStr: string, spiceStr: string, packStr: string) => {
@@ -171,6 +214,7 @@ export function SettingsMenuTab() {
       hpp,
       modifierType: menuForm.modifierType,
       imageKey: menuForm.imageKey,
+      imageUrl: menuForm.imageUrl,
       isBestSeller: menuForm.isBestSeller,
       isAvailable: menuForm.isAvailable,
     });
@@ -460,15 +504,26 @@ export function SettingsMenuTab() {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={openNewMenu}
-              className="min-h-[44px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Menu</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowImportModal(true)}
+                className="flex-1 md:flex-none min-h-[44px] px-4 rounded-xl border border-crimson/35 bg-white hover:bg-crimson-soft disabled:opacity-50 text-crimson text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Impor Excel</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={openNewMenu}
+                className="flex-1 md:flex-none min-h-[44px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Tambah Menu</span>
+              </button>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-hairline bg-white overflow-hidden">
@@ -501,12 +556,32 @@ export function SettingsMenuTab() {
                       return (
                         <tr key={item.id} className="hover:bg-cream/50 transition-colors">
                           <td className="py-3 px-4">
-                            <p className="font-bold text-espresso">{item.name}</p>
-                            <p className="text-xs text-espresso-muted mt-0.5">
-                              {item.category}
-                              {item.modifierType !== 'none' ? ` · Topping ${item.modifierType}` : ''}
-                              {item.isBestSeller ? ' · Favorit' : ''}
-                            </p>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => openEditMenu(item)}
+                                title="Klik untuk ubah / ganti gambar menu"
+                                className="w-10 h-10 rounded-md overflow-hidden border border-hairline bg-cream-dark shrink-0 flex items-center justify-center hover:border-crimson transition-colors cursor-pointer"
+                              >
+                                {item.imageUrl ? (
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <UtensilsCrossed className="w-4 h-4 text-espresso-muted/70" />
+                                )}
+                              </button>
+                              <div className="min-w-0">
+                                <p className="font-bold text-espresso truncate">{item.name}</p>
+                                <p className="text-xs text-espresso-muted mt-0.5 truncate">
+                                  {item.category}
+                                  {item.modifierType !== 'none' ? ` · Topping ${item.modifierType}` : ''}
+                                  {item.isBestSeller ? ' · Favorit' : ''}
+                                </p>
+                              </div>
+                            </div>
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                             {formatRp(item.sellPrice)}
@@ -760,6 +835,67 @@ export function SettingsMenuTab() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 scrollbar-subtle">
+              {/* Foto / Gambar Menu (Opsional) */}
+              <div className="rounded-xl border border-hairline bg-cream/60 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-espresso">Foto / Gambar Menu (Opsional)</p>
+                  {menuForm.imageSizeKb !== null && (
+                    <span className="font-mono text-[11px] text-emerald-brand font-semibold">
+                      {menuForm.imageSizeKb} KB (kompres otomatis)
+                    </span>
+                  )}
+                </div>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/png, image/jpeg, image/webp"
+                  className="hidden"
+                  onChange={(e) => void handlePickMenuImage(e.target.files?.[0])}
+                />
+                <div className="flex items-center gap-3.5">
+                  <div className="w-20 h-20 rounded-lg border border-hairline bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {compressingImage ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-crimson" />
+                    ) : menuForm.imageUrl ? (
+                      <img
+                        src={menuForm.imageUrl}
+                        alt="Pratinjau foto menu"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImagePlus className="w-6 h-6 text-espresso-muted/60" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <p className="text-[11px] text-espresso-muted leading-snug">
+                      PNG, JPG, atau WebP (maks. 5 MB). Otomatis diubah ke maks. 400×400px agar hemat memori &amp; cepat saat offline.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={compressingImage}
+                        onClick={() => imageInputRef.current?.click()}
+                        className="min-h-[34px] px-3 rounded-lg border border-crimson/40 bg-white hover:bg-crimson-soft text-crimson text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {menuForm.imageUrl ? 'Ganti Gambar' : 'Pilih Gambar'}
+                      </button>
+                      {menuForm.imageUrl && (
+                        <button
+                          type="button"
+                          disabled={compressingImage}
+                          onClick={() =>
+                            setMenuForm({ ...menuForm, imageUrl: null, imageSizeKb: null })
+                          }
+                          className="min-h-[34px] px-3 rounded-lg border border-hairline bg-white hover:bg-cream-dark text-espresso-muted text-xs font-semibold cursor-pointer"
+                        >
+                          Hapus Gambar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-espresso mb-1">Nama Menu</label>
                 <input
@@ -955,6 +1091,22 @@ export function SettingsMenuTab() {
             </div>
           </form>
         </div>
+      )}
+
+      {showImportModal && (
+        <MenuImportModal
+          existingMenus={state.menu}
+          existingCategories={categories}
+          quickCheckoutMenuIds={state.settings.quickCheckoutMenuIds}
+          isDemoMode={isDemoMode}
+          isSubmitting={isSubmitting}
+          onClose={() => setShowImportModal(false)}
+          onConfirmImport={async (params) => {
+            const res = await bulkImportMenus(params);
+            return Boolean(res);
+          }}
+          onErrorToast={(title, desc) => pushToast(title, 'error', desc)}
+        />
       )}
     </div>
   );

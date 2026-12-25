@@ -370,8 +370,11 @@ export function KasirView({
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
               {filteredMenu.map((item) => {
                 const countInCart = qtyByMenuId[item.id] ?? 0;
-                const imgSrc = CATEGORY_IMAGES[item.imageKey];
-                const hasError = imgErrors[item.imageKey];
+                const customKey = item.imageUrl ? `${item.id}:${item.imageUrl}` : '';
+                const useCustom = Boolean(item.imageUrl && !imgErrors[customKey]);
+                const imgSrc = useCustom ? item.imageUrl! : CATEGORY_IMAGES[item.imageKey];
+                const errKey = useCustom ? customKey : item.imageKey;
+                const hasError = imgErrors[errKey];
                 const hasModifier = item.modifierType !== 'none';
 
                 return (
@@ -394,7 +397,7 @@ export function KasirView({
                           alt={item.name}
                           referrerPolicy="no-referrer"
                           onError={() =>
-                            setImgErrors((prev) => ({ ...prev, [item.imageKey]: true }))
+                            setImgErrors((prev) => ({ ...prev, [errKey]: true }))
                           }
                           className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                         />

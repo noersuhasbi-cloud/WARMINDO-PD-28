@@ -13,6 +13,19 @@ const toInt = (v, fb = 0) => (Number.isFinite(Number(v)) ? Math.max(0, Math.roun
 const parseBool = (v, fb = false) =>
   v === true || v === 'true' || v === '1' ? true : v === false || v === 'false' || v === '0' ? false : fb;
 
+function sanitizeImageUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 450_000 ? trimmed : null;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed.length <= 2048 ? trimmed : null;
+  }
+  return null;
+}
+
 function timingSafeEquals(a, b) {
   const ba = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
@@ -58,7 +71,7 @@ const DEFAULT_SETTINGS = {
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // Public health check (no API key required)
 app.get('/api/health', async (_req, res) => {
@@ -129,7 +142,7 @@ app.get('/api/menus', async (req, res) => {
   try {
     const isDemo = parseBool(req.query.is_demo, false);
     const { rows } = await pool.query(
-      `SELECT id, name, category, sort_order, sell_price, hpp, image_key,
+      `SELECT id, name, category, sort_order, sell_price, hpp, image_key, image_url,
               is_available, is_favorite AS is_best_seller, is_quick_checkout,
               modifier_group, modifier_group AS modifier_type, is_demo, created_at, updated_at
        FROM menus WHERE is_demo = $1 ORDER BY sort_order ASC, category ASC, name ASC`,
@@ -146,16 +159,19 @@ app.post('/api/menus', async (req, res) => {
   try {
     const b = req.body || {};
     const id = isUuid(b.id) ? b.id : crypto.randomUUID();
+    const hasImageUrl = 'image_url' in b || 'imageUrl' in b;
+    const imageUrl = hasImageUrl ? sanitizeImageUrl(b.image_url ?? b.imageUrl) : null;
     const { rows } = await pool.query(
-      `INSERT INTO menus (id, name, category, sort_order, sell_price, hpp, image_key, is_available, is_favorite, is_quick_checkout, modifier_group, is_demo, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
+      `INSERT INTO menus (id, name, category, sort_order, sell_price, hpp, image_key, image_url, is_available, is_favorite, is_quick_checkout, modifier_group, is_demo, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
        ON CONFLICT (id) DO UPDATE SET
          name=EXCLUDED.name, category=EXCLUDED.category, sort_order=EXCLUDED.sort_order,
          sell_price=EXCLUDED.sell_price, hpp=EXCLUDED.hpp, image_key=EXCLUDED.image_key,
+         image_url=CASE WHEN $14::boolean THEN EXCLUDED.image_url ELSE menus.image_url END,
          is_available=EXCLUDED.is_available, is_favorite=EXCLUDED.is_favorite,
          is_quick_checkout=EXCLUDED.is_quick_checkout, modifier_group=EXCLUDED.modifier_group,
          is_demo=EXCLUDED.is_demo, updated_at=NOW()
-       RETURNING id, name, category, sort_order, sell_price, hpp, image_key,
+       RETURNING id, name, category, sort_order, sell_price, hpp, image_key, image_url,
                  is_available, is_favorite AS is_best_seller, is_quick_checkout,
                  modifier_group, modifier_group AS modifier_type, is_demo, created_at, updated_at`,
       [
@@ -166,11 +182,13 @@ app.post('/api/menus', async (req, res) => {
         toInt(b.sell_price, 0),
         toInt(b.hpp, 0),
         String(b.image_key || 'mie'),
+        imageUrl,
         b.is_available !== false,
         Boolean(b.is_best_seller ?? b.is_favorite),
         Boolean(b.is_quick_checkout),
         String(b.modifier_group || b.modifier_type || 'none'),
         parseBool(b.is_demo, false),
+        hasImageUrl,
       ]
     );
     res.status(201).json({ menu: rows[0] });
@@ -180,10 +198,157 @@ app.post('/api/menus', async (req, res) => {
   }
 });
 
+app.post('/api/menus/bulk-import', async (req, res) => {
+  try {
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (rawItems.length === 0) {
+      return res.status(400).json({ error: 'Tidak ada baris menu valid untuk diimpor.' });
+    }
+    if (rawItems.length > 500) {
+      return res.status(400).json({ error: 'Maksimal 500 menu per sekali impor.' });
+    }
+    const isDemo = parseBool(req.body?.is_demo ?? req.body?.isDemo, false);
+    const duplicateMode = req.body?.duplicate_mode === 'skip' ? 'skip' : 'update';
+
+    const result = await withTransaction(async (client) => {
+      const existingRes = await client.query(
+        `SELECT id, name, category FROM menus WHERE is_demo = $1`,
+        [isDemo]
+      );
+      const existingByKey = new Map();
+      for (const row of existingRes.rows) {
+        const key = `${String(row.name).trim().toLowerCase()}::${String(row.category).trim().toLowerCase()}`;
+        existingByKey.set(key, String(row.id));
+      }
+
+      let inserted = 0;
+      let updated = 0;
+      let skipped = 0;
+      const savedMenus = [];
+
+      for (const item of rawItems) {
+        const name = String(item?.name || '').trim();
+        const category = String(item?.category || '').trim();
+        const sellPrice = toInt(item?.sell_price ?? item?.sellPrice, 0);
+        const hpp = toInt(item?.hpp, 0);
+        if (!name || !category || sellPrice <= 0) {
+          skipped += 1;
+          continue;
+        }
+        const mtRaw = String(item?.modifier_group || item?.modifier_type || 'none').toLowerCase();
+        const modifierGroup = ['none', 'mie', 'roti', 'minuman'].includes(mtRaw) ? mtRaw : 'none';
+        const imageKey = String(item?.image_key || item?.imageKey || 'mie');
+        const hasImageUrl = item && typeof item === 'object' && ('image_url' in item || 'imageUrl' in item);
+        const imageUrl = hasImageUrl ? sanitizeImageUrl(item.image_url ?? item.imageUrl) : null;
+        const isAvailable = item?.is_available ?? item?.isAvailable ?? true;
+        const isFavorite = Boolean(item?.is_best_seller ?? item?.is_favorite ?? item?.isBestSeller);
+        const isQuick = Boolean(item?.is_quick_checkout ?? item?.isQuickCheckout);
+        const sortOrder = toInt(item?.sort_order ?? item?.sortOrder, 0);
+
+        const matchKey = `${name.toLowerCase()}::${category.toLowerCase()}`;
+        const existingId = existingByKey.get(matchKey);
+
+        if (existingId) {
+          if (duplicateMode === 'skip') {
+            skipped += 1;
+            continue;
+          }
+          const upd = await client.query(
+            `UPDATE menus SET
+               sell_price = $2,
+               hpp = $3,
+               image_key = $4,
+               image_url = CASE WHEN $5::boolean THEN $6 ELSE image_url END,
+               is_available = $7,
+               is_favorite = $8,
+               is_quick_checkout = $9,
+               modifier_group = $10,
+               updated_at = NOW()
+             WHERE id = $1 AND is_demo = $11
+             RETURNING id, name, category, sort_order, sell_price, hpp, image_key, image_url,
+                       is_available, is_favorite AS is_best_seller, is_quick_checkout,
+                       modifier_group, modifier_group AS modifier_type, is_demo, created_at, updated_at`,
+            [
+              existingId,
+              sellPrice,
+              hpp,
+              imageKey,
+              hasImageUrl && imageUrl !== null,
+              imageUrl,
+              Boolean(isAvailable),
+              isFavorite,
+              isQuick,
+              modifierGroup,
+              isDemo,
+            ]
+          );
+          if (upd.rows[0]) {
+            savedMenus.push(upd.rows[0]);
+            updated += 1;
+          }
+        } else {
+          const newId = isUuid(item?.id) ? item.id : crypto.randomUUID();
+          const ins = await client.query(
+            `INSERT INTO menus (
+               id, name, category, sort_order, sell_price, hpp, image_key, image_url,
+               is_available, is_favorite, is_quick_checkout, modifier_group, is_demo, updated_at
+             )
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               name = EXCLUDED.name,
+               category = EXCLUDED.category,
+               sell_price = EXCLUDED.sell_price,
+               hpp = EXCLUDED.hpp,
+               image_key = EXCLUDED.image_key,
+               image_url = COALESCE(EXCLUDED.image_url, menus.image_url),
+               is_available = EXCLUDED.is_available,
+               is_favorite = EXCLUDED.is_favorite,
+               is_quick_checkout = EXCLUDED.is_quick_checkout,
+               modifier_group = EXCLUDED.modifier_group,
+               updated_at = NOW()
+             RETURNING id, name, category, sort_order, sell_price, hpp, image_key, image_url,
+                       is_available, is_favorite AS is_best_seller, is_quick_checkout,
+                       modifier_group, modifier_group AS modifier_type, is_demo, created_at, updated_at`,
+            [
+              newId,
+              name,
+              category,
+              sortOrder,
+              sellPrice,
+              hpp,
+              imageKey,
+              imageUrl,
+              Boolean(isAvailable),
+              isFavorite,
+              isQuick,
+              modifierGroup,
+              isDemo,
+            ]
+          );
+          if (ins.rows[0]) {
+            existingByKey.set(matchKey, String(ins.rows[0].id));
+            savedMenus.push(ins.rows[0]);
+            inserted += 1;
+          }
+        }
+      }
+
+      return { inserted, updated, skipped, menus: savedMenus };
+    });
+
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/menus/bulk-import]', err);
+    res.status(500).json({ error: 'Gagal melakukan impor massal menu.' });
+  }
+});
+
 app.put('/api/menus/:id', async (req, res) => {
   try {
     if (!isUuid(req.params.id)) return res.status(400).json({ error: 'ID tidak valid.' });
     const b = req.body || {};
+    const hasImageUrl = 'image_url' in b || 'imageUrl' in b;
+    const imageUrl = hasImageUrl ? sanitizeImageUrl(b.image_url ?? b.imageUrl) : null;
     const { rows } = await pool.query(
       `UPDATE menus SET
          name = COALESCE($2, name),
@@ -195,9 +360,10 @@ app.put('/api/menus/:id', async (req, res) => {
          is_favorite = COALESCE($8, is_favorite),
          is_quick_checkout = COALESCE($9, is_quick_checkout),
          modifier_group = COALESCE($10, modifier_group),
+         image_url = CASE WHEN $11::boolean THEN $12 ELSE image_url END,
          updated_at = NOW()
        WHERE id = $1
-       RETURNING id, name, category, sort_order, sell_price, hpp, image_key,
+       RETURNING id, name, category, sort_order, sell_price, hpp, image_key, image_url,
                  is_available, is_favorite AS is_best_seller, is_quick_checkout,
                  modifier_group, modifier_group AS modifier_type, is_demo, created_at, updated_at`,
       [
@@ -213,6 +379,8 @@ app.put('/api/menus/:id', async (req, res) => {
           : null,
         b.is_quick_checkout !== undefined ? Boolean(b.is_quick_checkout) : null,
         b.modifier_group ?? b.modifier_type ?? null,
+        hasImageUrl,
+        imageUrl,
       ]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Menu tidak ditemukan.' });
