@@ -925,6 +925,17 @@ app.put('/api/orders/:id', async (req, res) => {
 app.delete('/api/orders/:id', async (req, res) => {
   try {
     if (!isUuid(req.params.id)) return res.status(400).json({ error: 'ID tidak valid.' });
+    const existing = await pool.query('SELECT id, status FROM orders WHERE id = $1 LIMIT 1', [
+      req.params.id,
+    ]);
+    if (existing.rowCount === 0) {
+      return res.status(404).json({ error: 'Order tidak ditemukan.' });
+    }
+    if (existing.rows[0].status !== 'OPEN') {
+      return res.status(403).json({
+        error: 'Transaksi yang sudah tercatat bersifat permanen dan tidak dapat dihapus.',
+      });
+    }
     await pool.query('DELETE FROM orders WHERE id = $1', [req.params.id]);
     res.json({ deleted: true, id: req.params.id });
   } catch (err) {

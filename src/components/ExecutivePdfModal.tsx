@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ModalPortal } from './ModalPortal';
 import {
   FileBarChart2,
   X,
@@ -128,44 +129,45 @@ export function ExecutivePdfModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-espresso/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={() => {
-        if (!generating) onClose();
-      }}
-    >
+    <ModalPortal>
       <div
-        className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-hairline overflow-hidden max-h-[92vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[70] bg-espresso/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+        onClick={() => {
+          if (!generating) onClose();
+        }}
       >
-        {/* Header */}
-        <div className="bg-crimson-deep px-5 py-4 flex items-start justify-between gap-3 border-b-2 border-amber-brand">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-brand/20 border border-amber-brand/40 flex items-center justify-center shrink-0">
-              <FileBarChart2 className="w-5 h-5 text-gold-bright" />
+        <div
+          className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-hairline overflow-hidden max-h-[90dvh] flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="shrink-0 bg-crimson-deep px-5 py-4 flex items-start justify-between gap-3 border-b-2 border-amber-brand">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-brand/20 border border-amber-brand/40 flex items-center justify-center shrink-0">
+                <FileBarChart2 className="w-5 h-5 text-gold-bright" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-white leading-tight">
+                  Export PDF Eksekutif
+                </h2>
+                <p className="text-[11px] text-rose-100/90 mt-0.5">
+                  Laporan 3 halaman A4 siap rapat (Laba Rugi, Grafik, Audit & Saran)
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-white leading-tight">
-                Export PDF Eksekutif
-              </h2>
-              <p className="text-[11px] text-rose-100/90 mt-0.5">
-                Laporan 3 halaman A4 siap rapat (Laba Rugi, Grafik, Audit & Saran)
-              </p>
-            </div>
+            <button
+              type="button"
+              disabled={generating}
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
+              aria-label="Tutup"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={generating}
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-50"
-            aria-label="Tutup"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
 
-        {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto">
+          {/* Body */}
+          <div className="flex-1 p-5 space-y-4 overflow-y-auto overscroll-contain">
           {/* Period Type Pills */}
           <div>
             <label className="block text-xs font-bold text-espresso mb-2">
@@ -301,36 +303,37 @@ export function ExecutivePdfModal({
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-hairline bg-cream flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
-          <button
-            type="button"
-            disabled={generating}
-            onClick={onClose}
-            className="min-h-[42px] px-4 rounded-xl border border-hairline bg-white hover:bg-cream-dark text-espresso text-xs font-semibold cursor-pointer disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={generating}
-            onClick={handleGenerate}
-            className="min-h-[42px] px-4 rounded-xl bg-amber-brand hover:bg-amber-600 text-espresso text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-75"
-          >
-            {generating ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{progressText || 'Menyusun PDF...'}</span>
-              </>
-            ) : (
-              <>
-                <FileBarChart2 className="w-4 h-4" />
-                <span>Generate & Unduh PDF Eksekutif</span>
-              </>
-            )}
-          </button>
+          {/* Footer Actions */}
+          <div className="shrink-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-hairline bg-white flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+            <button
+              type="button"
+              disabled={generating}
+              onClick={onClose}
+              className="min-h-[42px] px-4 rounded-xl border border-hairline bg-white hover:bg-cream-dark text-espresso text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={generating}
+              onClick={handleGenerate}
+              className="min-h-[42px] px-4 rounded-xl bg-amber-brand hover:bg-amber-600 text-espresso text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-75"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{progressText || 'Menyusun PDF...'}</span>
+                </>
+              ) : (
+                <>
+                  <FileBarChart2 className="w-4 h-4" />
+                  <span>Generate & Unduh PDF Eksekutif</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

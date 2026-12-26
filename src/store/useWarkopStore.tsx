@@ -1205,43 +1205,15 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const voidTransaction = useCallback(
-    async (txId: string): Promise<boolean> => {
-      setIsSubmitting(true);
-      try {
-        const isDemo = isDemoRef.current;
-        const target = state.transactions.find((t) => t.id === txId);
-        setState((prev) => ({
-          ...prev,
-          transactions: prev.transactions.filter((t) => t.id !== txId),
-        }));
-        let synced = false;
-        if (isOnline) {
-          try {
-            await apiClient.deleteOrder(txId);
-            synced = true;
-          } catch {
-            synced = false;
-          }
-        }
-        if (!synced) {
-          queueMutation({
-            queueId: generateUuid(),
-            action: 'DELETE_ORDER',
-            entityId: txId,
-            label: `Hapus Struk ${target?.invoiceNo ?? ''}`,
-            amount: target?.total ?? 0,
-            createdAt: new Date().toISOString(),
-            isDemo,
-            payload: { id: txId },
-          });
-        }
-        pushToast('Transaksi dihapus', 'info');
-        return true;
-      } finally {
-        setIsSubmitting(false);
-      }
+    async (_txId: string): Promise<boolean> => {
+      pushToast(
+        'Transaksi bersifat permanen',
+        'warning',
+        'Riwayat transaksi tidak dapat dihapus demi keamanan pembukuan.'
+      );
+      return false;
     },
-    [state.transactions, isOnline, queueMutation, pushToast]
+    [pushToast]
   );
 
   // --- KASBON ---

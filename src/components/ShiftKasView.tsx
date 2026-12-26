@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ModalPortal } from './ModalPortal';
 import {
   Clock,
   Wallet,
@@ -811,180 +812,192 @@ export function ShiftKasView() {
 
       {/* Close Shift Modal */}
       {showCloseModal && activeShiftSummary && (
-        <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
-          onClick={() => setShowCloseModal(false)}
-        >
+        <ModalPortal>
           <div
-            className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl p-5 space-y-4 shadow-2xl animate-sheet-up"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
+            onClick={() => setShowCloseModal(false)}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-espresso">Tutup Shift Kasir</h3>
-              <button
-                type="button"
-                onClick={() => setShowCloseModal(false)}
-                className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="rounded-xl bg-cream border border-hairline p-3.5 flex justify-between items-center">
-              <span className="text-xs font-medium text-espresso-muted">Ekspektasi Sistem</span>
-              <span className="font-mono font-bold tabular-nums text-espresso">
-                {formatRp(activeShiftSummary.expectedClosingCash)}
-              </span>
-            </div>
-            <div>
-              <label htmlFor="actual-cash" className="block text-sm font-semibold text-espresso mb-1">
-                Hasil Hitung Fisik Uang Laci (Rp)
-              </label>
-              <input
-                id="actual-cash"
-                type="text"
-                inputMode="numeric"
-                value={actualCash}
-                onChange={(e) => setActualCash(e.target.value.replace(/\D/g, ''))}
-                className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
-              />
-              {(() => {
-                const diff =
-                  (Number(actualCash.replace(/\D/g, '')) || 0) -
-                  activeShiftSummary.expectedClosingCash;
-                return (
-                  <p
-                    className={`text-xs font-mono font-bold mt-1.5 tabular-nums ${
-                      diff === 0
-                        ? 'text-emerald-brand'
-                        : diff > 0
-                          ? 'text-blue-brand'
-                          : 'text-crimson'
-                    }`}
-                  >
-                    Selisih: {diff === 0 ? 'Pas (Rp0)' : diff > 0 ? `+${formatRp(diff)} (Lebih)` : `${formatRp(diff)} (Kurang)`}
-                  </p>
-                );
-              })()}
-            </div>
-            <div>
-              <label htmlFor="close-note" className="block text-sm font-semibold text-espresso mb-1">
-                Catatan Penutupan (Opsional)
-              </label>
-              <input
-                id="close-note"
-                type="text"
-                value={closeNotes}
-                onChange={(e) => setCloseNotes(e.target.value)}
-                placeholder="Misal: Selisih receh kembalian"
-                className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
-              />
-            </div>
-            <div className="flex gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setShowCloseModal(false)}
-                className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => void handleCloseShift()}
-                className="flex-1 min-h-[46px] rounded-xl bg-crimson hover:bg-crimson-deep text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {isSubmitting ? 'Menyimpan...' : 'Konfirmasi Tutup Shift'}
-              </button>
+            <div
+              className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
+                <h3 className="text-lg font-bold text-espresso">Tutup Shift Kasir</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowCloseModal(false)}
+                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
+                <div className="rounded-xl bg-cream border border-hairline p-3.5 flex justify-between items-center">
+                  <span className="text-xs font-medium text-espresso-muted">Ekspektasi Sistem</span>
+                  <span className="font-mono font-bold tabular-nums text-espresso">
+                    {formatRp(activeShiftSummary.expectedClosingCash)}
+                  </span>
+                </div>
+                <div>
+                  <label htmlFor="actual-cash" className="block text-sm font-semibold text-espresso mb-1">
+                    Hasil Hitung Fisik Uang Laci (Rp)
+                  </label>
+                  <input
+                    id="actual-cash"
+                    type="text"
+                    inputMode="numeric"
+                    value={actualCash}
+                    onChange={(e) => setActualCash(e.target.value.replace(/\D/g, ''))}
+                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
+                  />
+                  {(() => {
+                    const diff =
+                      (Number(actualCash.replace(/\D/g, '')) || 0) -
+                      activeShiftSummary.expectedClosingCash;
+                    return (
+                      <p
+                        className={`text-xs font-mono font-bold mt-1.5 tabular-nums ${
+                          diff === 0
+                            ? 'text-emerald-brand'
+                            : diff > 0
+                              ? 'text-blue-brand'
+                              : 'text-crimson'
+                        }`}
+                      >
+                        Selisih: {diff === 0 ? 'Pas (Rp0)' : diff > 0 ? `+${formatRp(diff)} (Lebih)` : `${formatRp(diff)} (Kurang)`}
+                      </p>
+                    );
+                  })()}
+                </div>
+                <div>
+                  <label htmlFor="close-note" className="block text-sm font-semibold text-espresso mb-1">
+                    Catatan Penutupan (Opsional)
+                  </label>
+                  <input
+                    id="close-note"
+                    type="text"
+                    value={closeNotes}
+                    onChange={(e) => setCloseNotes(e.target.value)}
+                    placeholder="Misal: Selisih receh kembalian"
+                    className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
+                  />
+                </div>
+              </div>
+              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowCloseModal(false)}
+                  className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleCloseShift()}
+                  className="flex-1 min-h-[46px] rounded-xl btn-warmindo text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSubmitting ? 'Menyimpan...' : 'Konfirmasi Tutup Shift'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Pay Kasbon Modal */}
       {payingKasbonTx && (
-        <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
-          onClick={() => setPayingKasbonTx(null)}
-        >
+        <ModalPortal>
           <div
-            className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl p-5 space-y-4 shadow-2xl animate-sheet-up"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
+            onClick={() => setPayingKasbonTx(null)}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-espresso">Bayar Kasbon</h3>
-                <p className="text-xs text-espresso-muted">
-                  {payingKasbonTx.customerOrTable} · {payingKasbonTx.invoiceNo}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPayingKasbonTx(null)}
-                className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="rounded-xl bg-gold-soft border border-amber-brand/30 p-3.5 flex justify-between items-center">
-              <span className="text-xs font-medium text-espresso">Sisa Tagihan</span>
-              <span className="font-mono font-extrabold tabular-nums text-amber-brand">
-                {formatRp(Math.max(0, payingKasbonTx.total - payingKasbonTx.paidAmount))}
-              </span>
-            </div>
-
-            <div>
-              <label htmlFor="kp-amt" className="block text-sm font-semibold text-espresso mb-1">
-                Nominal Bayar (Rp)
-              </label>
-              <input
-                id="kp-amt"
-                type="text"
-                inputMode="numeric"
-                value={kasbonPayAmount}
-                onChange={(e) => setKasbonPayAmount(e.target.value.replace(/\D/g, ''))}
-                className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {(['tunai', 'qris'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setKasbonPayMethod(m)}
-                  className={`min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer ${
-                    kasbonPayMethod === m
-                      ? m === 'tunai'
-                        ? 'border-emerald-brand bg-emerald-brand/10 text-emerald-brand'
-                        : 'border-blue-brand bg-blue-brand/10 text-blue-brand'
-                      : 'border-hairline text-espresso-muted'
-                  }`}
-                >
-                  {m === 'tunai' ? 'Bayar Tunai (Laci)' : 'Bayar QRIS'}
-                </button>
-              ))}
-            </div>
-
-            <input
-              type="text"
-              value={kasbonPayNote}
-              onChange={(e) => setKasbonPayNote(e.target.value)}
-              placeholder="Catatan pelunasan (opsional)"
-              className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
-            />
-
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => void handleConfirmKasbonPay()}
-              className="w-full min-h-[46px] rounded-xl bg-crimson hover:bg-crimson-deep text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            <div
+              className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+              onClick={(e) => e.stopPropagation()}
             >
-              {isSubmitting ? 'Menyimpan...' : 'Simpan Pembayaran Kasbon'}
-            </button>
+              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
+                <div>
+                  <h3 className="text-lg font-bold text-espresso">Bayar Kasbon</h3>
+                  <p className="text-xs text-espresso-muted">
+                    {payingKasbonTx.customerOrTable} · {payingKasbonTx.invoiceNo}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPayingKasbonTx(null)}
+                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
+                <div className="rounded-xl bg-gold-soft border border-amber-brand/30 p-3.5 flex justify-between items-center">
+                  <span className="text-xs font-medium text-espresso">Sisa Tagihan</span>
+                  <span className="font-mono font-extrabold tabular-nums text-amber-brand">
+                    {formatRp(Math.max(0, payingKasbonTx.total - payingKasbonTx.paidAmount))}
+                  </span>
+                </div>
+
+                <div>
+                  <label htmlFor="kp-amt" className="block text-sm font-semibold text-espresso mb-1">
+                    Nominal Bayar (Rp)
+                  </label>
+                  <input
+                    id="kp-amt"
+                    type="text"
+                    inputMode="numeric"
+                    value={kasbonPayAmount}
+                    onChange={(e) => setKasbonPayAmount(e.target.value.replace(/\D/g, ''))}
+                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(['tunai', 'qris'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setKasbonPayMethod(m)}
+                      className={`min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer ${
+                        kasbonPayMethod === m
+                          ? m === 'tunai'
+                            ? 'border-emerald-brand bg-emerald-brand/10 text-emerald-brand'
+                            : 'border-blue-brand bg-blue-brand/10 text-blue-brand'
+                          : 'border-hairline text-espresso-muted'
+                      }`}
+                    >
+                      {m === 'tunai' ? 'Bayar Tunai (Laci)' : 'Bayar QRIS'}
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={kasbonPayNote}
+                  onChange={(e) => setKasbonPayNote(e.target.value)}
+                  placeholder="Catatan pelunasan (opsional)"
+                  className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
+                />
+              </div>
+
+              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleConfirmKasbonPay()}
+                  className="w-full min-h-[46px] rounded-xl btn-warmindo text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSubmitting ? 'Menyimpan...' : 'Simpan Pembayaran Kasbon'}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

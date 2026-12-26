@@ -24,6 +24,7 @@ import type {
 import { calcCartTotals, formatRp, generateId } from '../utils/format';
 import { CartPanel } from './CartPanel';
 import { CheckoutModal } from './CheckoutModal';
+import { MobileCartCheckoutDrawer } from './MobileCartCheckoutDrawer';
 import { ModifierModal } from './ModifierModal';
 import { ReceiptModal } from './ReceiptModal';
 
@@ -585,77 +586,64 @@ export function KasirView({
         />
       </aside>
 
-      {/* Mobile Sticky Checkout Bar directly above Bottom Navigation */}
+      {/* Mobile Floating Cart Bar cleanly above Bottom Navigation (z-30) */}
       {totalQty > 0 && (
-        <div className="md:hidden fixed left-3 right-3 bottom-[70px] z-30 animate-sheet-up">
-          <div className="w-full min-h-[54px] p-1.5 rounded-2xl btn-warmindo shadow-xl ring-1 ring-gold/40 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setShowMobileCart(true)}
-              className="flex-1 min-w-0 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="min-w-[26px] h-[26px] px-1.5 rounded-lg bg-gold text-espresso font-mono text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0">
-                  {totalQty}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-white/85 leading-none truncate">
-                    {editingBill ? editingBill.billCode : 'Keranjang'}
-                  </p>
-                  <p className="font-mono text-sm font-extrabold tabular-nums text-gold mt-0.5 leading-none">
-                    {formatRp(total)}
-                  </p>
-                </div>
+        <div className="md:hidden fixed left-3 right-3 bottom-[76px] z-40 animate-sheet-up">
+          <button
+            type="button"
+            onClick={() => setShowMobileCart(true)}
+            className="w-full min-h-[56px] px-3 py-2 rounded-2xl btn-warmindo shadow-xl ring-1 ring-gold/45 flex items-center justify-between gap-2.5 text-left cursor-pointer active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="min-w-[28px] h-7 px-1.5 rounded-lg bg-gold text-espresso font-mono text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0">
+                {totalQty}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-white/85 leading-none truncate">
+                  {editingBill ? editingBill.billCode : `${totalQty} item di keranjang`}
+                </p>
+                <p className="font-mono text-sm font-extrabold tabular-nums text-gold mt-0.5 leading-none">
+                  {formatRp(total)}
+                </p>
               </div>
-              <ChevronRight className="w-4 h-4 text-gold shrink-0" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowCheckout(true)}
-              className="min-h-[42px] px-4 rounded-xl bg-gold hover:bg-gold-bright text-espresso text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer shadow-xs active:scale-95 transition-all"
-            >
-              Bayar
-            </button>
-          </div>
+            </div>
+            <span className="min-h-[38px] px-3 rounded-xl bg-gold text-espresso text-xs font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0 shadow-xs">
+              <span>Keranjang &amp; Bayar</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </span>
+          </button>
         </div>
       )}
 
-      {/* Mobile Cart Bottom Sheet */}
+      {/* Mobile Full Cart & Checkout Drawer (Portaled at z-[70]) */}
       {showMobileCart && (
-        <div
-          className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-espresso/55 backdrop-blur-[2px] animate-fade-in"
-          onClick={() => setShowMobileCart(false)}
-        >
-          <div
-            className="w-full h-[88vh] rounded-t-3xl overflow-hidden bg-white shadow-2xl animate-sheet-up flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1.5 bg-hairline rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
-            <div className="flex-1 min-h-0">
-              <CartPanel
-                items={cart}
-                orderType={orderType}
-                customerOrTable={customerOrTable}
-                discountType={discountType}
-                discountValue={discountValue}
-                editingBillCode={editingBill?.billCode}
-                isSubmitting={isSubmitting}
-                onChangeOrderType={setOrderType}
-                onChangeCustomer={setCustomerOrTable}
-                onChangeDiscountType={setDiscountType}
-                onChangeDiscountValue={setDiscountValue}
-                onUpdateQty={handleUpdateQty}
-                onRemoveLine={handleRemoveLine}
-                onClearCart={resetCart}
-                onSaveOpenBill={() => void handleSaveOpenBill()}
-                onOpenCheckout={() => setShowCheckout(true)}
-                onCloseMobileSheet={() => setShowMobileCart(false)}
-                tableShortcuts={tableShortcuts}
-              />
-            </div>
-          </div>
-        </div>
+        <MobileCartCheckoutDrawer
+          items={cart}
+          orderType={orderType}
+          customerOrTable={customerOrTable}
+          discountType={discountType}
+          discountValue={discountValue}
+          editingBillCode={editingBill?.billCode}
+          hasActiveShift={Boolean(activeShift)}
+          isSubmitting={isSubmitting}
+          tableShortcuts={tableShortcuts}
+          quickMenus={quickMenus}
+          onChangeOrderType={setOrderType}
+          onChangeCustomer={setCustomerOrTable}
+          onChangeDiscountType={setDiscountType}
+          onChangeDiscountValue={setDiscountValue}
+          onUpdateQty={handleUpdateQty}
+          onRemoveLine={handleRemoveLine}
+          onQuickAddMenu={addDirectItem}
+          onClearCart={resetCart}
+          onSaveOpenBill={() => void handleSaveOpenBill()}
+          onGoOpenShift={() => {
+            setShowMobileCart(false);
+            onGoToShift();
+          }}
+          onClose={() => setShowMobileCart(false)}
+          onConfirmPayment={(data) => void handleConfirmCheckout(data)}
+        />
       )}
 
       {modifierTarget && (
@@ -691,6 +679,11 @@ export function KasirView({
         <ReceiptModal
           transaction={receiptTx}
           settings={state.settings}
+          shiftLabel={(() => {
+            const sh = receiptTx.shiftId ? state.shifts.find((s) => s.id === receiptTx.shiftId) : null;
+            return sh ? `${sh.cashierName}${sh.shiftType ? ` (${sh.shiftType})` : ''}` : undefined;
+          })()}
+          kasbonPayments={state.kasbonPayments.filter((kp) => kp.transactionId === receiptTx.id)}
           isFreshCheckout
           onChangePaperWidth={(paperWidth) => updateSettings({ paperWidth })}
           onClose={() => setReceiptTx(null)}

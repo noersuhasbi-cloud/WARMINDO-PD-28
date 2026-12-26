@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { ModalPortal } from '../ModalPortal';
 import {
   Plus,
   Edit3,
@@ -978,31 +979,32 @@ export function SettingsMenuTab() {
 
       {/* Menu Editor Modal + Kalkulator Bantu HPP */}
       {menuForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
-          onClick={() => setMenuForm(null)}
-        >
-          <form
-            onSubmit={(e) => void handleSaveMenu(e)}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-hairline animate-sheet-up"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
+            onClick={() => setMenuForm(null)}
           >
-            <div className="md:hidden w-10 h-1.5 rounded-full bg-hairline mx-auto mt-2.5 shrink-0" />
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-hairline bg-warmindo-banner/40">
-              <h3 className="text-base md:text-lg font-extrabold text-espresso">
-                {menuForm.id ? 'Edit Menu & HPP' : 'Tambah Menu Baru'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setMenuForm(null)}
-                aria-label="Tutup form"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-espresso-muted hover:bg-white/70 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <form
+              onSubmit={(e) => void handleSaveMenu(e)}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl border border-hairline animate-sheet-up"
+            >
+              <div className="md:hidden w-10 h-1.5 rounded-full bg-hairline mx-auto mt-2.5 shrink-0" />
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline bg-warmindo-banner/40">
+                <h3 className="text-base md:text-lg font-extrabold text-espresso">
+                  {menuForm.id ? 'Edit Menu & HPP' : 'Tambah Menu Baru'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMenuForm(null)}
+                  aria-label="Tutup form"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-espresso-muted hover:bg-white/70 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 scrollbar-subtle">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4 scrollbar-subtle">
               {/* Foto / Gambar Menu (Opsional) */}
               <div className="rounded-xl border border-hairline bg-cream/60 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -1240,7 +1242,7 @@ export function SettingsMenuTab() {
               </div>
             </div>
 
-            <div className="px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-hairline bg-cream flex gap-2.5">
+            <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex gap-2.5">
               <button
                 type="button"
                 disabled={isSubmitting}
@@ -1259,6 +1261,7 @@ export function SettingsMenuTab() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
 
       {showImportModal && (

@@ -197,7 +197,7 @@ function WarkopShell() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi utama"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-hairline shadow-[0_-4px_16px_-6px_rgba(43,12,16,0.1)] grid grid-cols-5 h-16 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-hairline shadow-[0_-4px_16px_-6px_rgba(43,12,16,0.1)] grid grid-cols-5 h-16 pb-[env(safe-area-inset-bottom)]"
       >
         {navItems.map((item) => {
           const Icon = item.icon;

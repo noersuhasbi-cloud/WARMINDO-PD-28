@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlaskConical, Download, Trash2, AlertTriangle, X, ShieldCheck } from 'lucide-react';
 import { useWarkop } from '../../store/useWarkopStore';
+import { ModalPortal } from '../ModalPortal';
 
 export function SettingsDemoTab() {
   const {
@@ -102,61 +103,66 @@ export function SettingsDemoTab() {
 
       {/* Confirmation Modal requiring exact "HAPUS DEMO" */}
       {showDeleteModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/60 p-0 md:p-4 animate-fade-in"
-          onClick={() => setShowDeleteModal(false)}
-        >
+        <ModalPortal>
           <div
-            className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl p-5 space-y-4 shadow-2xl animate-sheet-up"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/60 p-0 md:p-4 animate-fade-in"
+            onClick={() => setShowDeleteModal(false)}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-crimson-deep">Konfirmasi Hapus Data Demo</h3>
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(false)}
-                className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-sm text-espresso leading-relaxed">
-              Seluruh data uji coba (<span className="font-mono font-semibold">is_demo = true</span>) akan dihapus permanen. Data produksi Anda tetap aman.
-            </p>
-            <div>
-              <label htmlFor="confirm-demo-del" className="block text-xs font-semibold text-espresso mb-1.5">
-                Ketik <span className="font-mono font-bold text-crimson">HAPUS DEMO</span> untuk melanjutkan:
-              </label>
-              <input
-                id="confirm-demo-del"
-                type="text"
-                autoComplete="off"
-                value={confirmText}
-                onChange={(e) => setConfirmText(e.target.value)}
-                placeholder="HAPUS DEMO"
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold text-espresso focus:border-crimson"
-              />
-            </div>
-            <div className="flex gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setShowDeleteModal(false)}
-                className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-sm font-semibold cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={confirmText.trim() !== 'HAPUS DEMO' || isSubmitting}
-                onClick={() => void handleConfirmDelete()}
-                className="flex-1 min-h-[46px] rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold cursor-pointer"
-              >
-                {isSubmitting ? 'Menghapus...' : 'Konfirmasi Hapus Demo'}
-              </button>
+            <div
+              className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
+                <h3 className="text-lg font-bold text-crimson-deep">Konfirmasi Hapus Data Demo</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
+                <p className="text-sm text-espresso leading-relaxed">
+                  Seluruh data uji coba (<span className="font-mono font-semibold">is_demo = true</span>) akan dihapus permanen. Data produksi Anda tetap aman.
+                </p>
+                <div>
+                  <label htmlFor="confirm-demo-del" className="block text-xs font-semibold text-espresso mb-1.5">
+                    Ketik <span className="font-mono font-bold text-crimson">HAPUS DEMO</span> untuk melanjutkan:
+                  </label>
+                  <input
+                    id="confirm-demo-del"
+                    type="text"
+                    autoComplete="off"
+                    value={confirmText}
+                    onChange={(e) => setConfirmText(e.target.value)}
+                    placeholder="HAPUS DEMO"
+                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold text-espresso focus:border-crimson"
+                  />
+                </div>
+              </div>
+              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowDeleteModal(false)}
+                  className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-sm font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmText.trim() !== 'HAPUS DEMO' || isSubmitting}
+                  onClick={() => void handleConfirmDelete()}
+                  className="flex-1 min-h-[46px] rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold cursor-pointer"
+                >
+                  {isSubmitting ? 'Menghapus...' : 'Konfirmasi Hapus Demo'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

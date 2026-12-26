@@ -1371,6 +1371,21 @@ app.delete('/api/orders/:id', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'ID order tidak valid.' });
       return;
     }
+    const existing = await db
+      .select({ id: orders.id, status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, id))
+      .limit(1);
+    if (existing.length === 0) {
+      res.status(404).json({ error: 'Order tidak ditemukan.' });
+      return;
+    }
+    if (existing[0].status !== 'OPEN') {
+      res.status(403).json({
+        error: 'Transaksi yang sudah tercatat bersifat permanen dan tidak dapat dihapus.',
+      });
+      return;
+    }
     await db.delete(orders).where(eq(orders.id, id));
     res.json({ deleted: true, id });
   } catch (error) {

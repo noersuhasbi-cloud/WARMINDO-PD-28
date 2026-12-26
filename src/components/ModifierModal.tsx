@@ -3,6 +3,7 @@ import { X, Plus, Minus } from 'lucide-react';
 import { useWarkop } from '../store/useWarkopStore';
 import type { MenuItem, ModifierOption, OrderItem } from '../types';
 import { formatRp, generateId } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 interface ModifierModalProps {
   item: MenuItem;
@@ -104,39 +105,40 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/50 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
-      onClick={onClose}
-    >
+    <ModalPortal>
       <div
-        className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
+        onClick={onClose}
       >
-        <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+        <div
+          className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
 
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-hairline">
-          <div className="min-w-0">
-            <h3 className="text-lg font-bold text-espresso leading-snug">{item.name}</h3>
-            <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
-              Dasar {formatRp(item.sellPrice)} ·{' '}
-              {isMie
-                ? 'Pilih tingkat pedas & telur'
-                : isMinuman
-                  ? 'Pilih varian minuman'
-                  : 'Pilih rasa roti bakar'}
-            </p>
+          <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-hairline shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold text-espresso leading-snug">{item.name}</h3>
+              <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
+                Dasar {formatRp(item.sellPrice)} ·{' '}
+                {isMie
+                  ? 'Pilih tingkat pedas & telur'
+                  : isMinuman
+                    ? 'Pilih varian minuman'
+                    : 'Pilih rasa roti bakar'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pilihan"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark hover:text-espresso transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup pilihan"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark hover:text-espresso transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 scrollbar-subtle">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5 scrollbar-subtle">
           {isMie ? (
             spiceOptions.length === 0 && eggOptions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-hairline bg-cream/60 p-4 text-center text-xs text-espresso-muted">
@@ -286,37 +288,38 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-hairline bg-cream/60 flex items-center gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center border border-hairline bg-white rounded-xl overflow-hidden shrink-0">
+          <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_12px_-6px_rgba(43,12,16,0.08)]">
+            <div className="flex items-center border border-hairline bg-cream/60 rounded-xl overflow-hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                aria-label="Kurangi jumlah"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-espresso hover:bg-cream-dark transition-colors cursor-pointer"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className="w-9 text-center font-mono font-bold tabular-nums text-sm">{qty}</span>
+              <button
+                type="button"
+                onClick={() => setQty((q) => q + 1)}
+                aria-label="Tambah jumlah"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-espresso hover:bg-cream-dark transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-              aria-label="Kurangi jumlah"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-espresso hover:bg-cream-dark transition-colors cursor-pointer"
+              onClick={handleAdd}
+              className="flex-1 min-h-[46px] px-4 rounded-xl btn-warmindo active:scale-[0.99] text-white font-bold text-sm flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer shadow-sm"
             >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span className="w-9 text-center font-mono font-bold tabular-nums text-sm">{qty}</span>
-            <button
-              type="button"
-              onClick={() => setQty((q) => q + 1)}
-              aria-label="Tambah jumlah"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-espresso hover:bg-cream-dark transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
+              <span className="whitespace-nowrap truncate">Tambah ke Keranjang</span>
+              <span className="font-mono tabular-nums text-gold shrink-0">{formatRp(totalPrice)}</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="flex-1 min-h-[44px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer"
-          >
-            <span className="whitespace-nowrap">Tambah Pesanan</span>
-            <span className="font-mono tabular-nums text-gold-bright">{formatRp(totalPrice)}</span>
-          </button>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

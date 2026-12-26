@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ModalPortal } from '../ModalPortal';
 import {
   X,
   Download,
@@ -95,46 +96,47 @@ export function MenuImportModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/55 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
-      onClick={onClose}
-    >
+    <ModalPortal>
       <div
-        className="w-full md:max-w-3xl bg-white rounded-t-3xl md:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
+        onClick={onClose}
       >
-        <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+        <div
+          className="w-full md:max-w-3xl bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-hairline">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-crimson-soft text-crimson flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-5 h-5" />
+          {/* Header */}
+          <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-hairline">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-crimson-soft text-crimson flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base md:text-lg font-bold text-espresso truncate">
+                  Impor Menu via Excel / CSV
+                </h3>
+                <p className="text-xs text-espresso-muted truncate">
+                  Target penyimpanan:{' '}
+                  <strong className="text-espresso">
+                    {isDemoMode ? 'Mode Demo (terisolasi)' : 'Mode Produksi'}
+                  </strong>
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-base md:text-lg font-bold text-espresso truncate">
-                Impor Menu via Excel / CSV
-              </h3>
-              <p className="text-xs text-espresso-muted truncate">
-                Target penyimpanan:{' '}
-                <strong className="text-espresso">
-                  {isDemoMode ? 'Mode Demo (terisolasi)' : 'Mode Produksi'}
-                </strong>
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup modal impor"
+              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup modal impor"
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 scrollbar-subtle">
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5 scrollbar-subtle">
           {/* Bagian A: Unduh Template */}
           <section className="rounded-2xl border border-hairline bg-cream/70 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -382,12 +384,12 @@ export function MenuImportModal({
         </div>
 
         {/* Bagian C: Footer Eksekusi */}
-        <div className="px-5 py-4 border-t border-hairline bg-cream/60 flex items-center gap-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center gap-2.5">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="min-h-[46px] px-4 rounded-xl border border-hairline bg-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+            className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-sm font-semibold cursor-pointer disabled:opacity-50"
           >
             Batal
           </button>
@@ -395,7 +397,7 @@ export function MenuImportModal({
             type="button"
             disabled={effectiveImportCount === 0 || isSubmitting || parsing}
             onClick={() => void handleExecute()}
-            className="flex-1 min-h-[46px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 min-h-[46px] px-4 rounded-xl btn-warmindo disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -409,5 +411,6 @@ export function MenuImportModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

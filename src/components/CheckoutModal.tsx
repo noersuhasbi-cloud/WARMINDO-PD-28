@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Banknote, QrCode, BookOpen, X, AlertCircle, Plus } from 'lucide-react';
 import type { MenuItem, OrderItem, OrderType, PaymentMethod } from '../types';
 import { calcCartTotals, formatRp } from '../utils/format';
+import { ModalPortal } from './ModalPortal';
 
 interface CheckoutModalProps {
   items: OrderItem[];
@@ -62,7 +63,7 @@ export function CheckoutModal({
       return;
     }
     if (method === 'kasbon' && !customerName.trim()) {
-      setError('Nama pelanggan wajib diisi untuk transaksi Kasbon.');
+      setError('Isi nama pelanggan untuk mencatat kasbon.');
       return;
     }
     onConfirm({
@@ -105,35 +106,36 @@ export function CheckoutModal({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-espresso/55 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
-      onClick={onClose}
-    >
+    <ModalPortal>
       <div
-        className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[75] flex items-end md:items-center justify-center bg-espresso/55 backdrop-blur-[2px] p-0 md:p-4 animate-fade-in"
+        onClick={onClose}
       >
-        <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+        <div
+          className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
 
-        <div className="flex items-center justify-between px-5 py-4 border-b border-hairline">
-          <div>
-            <h3 className="text-lg font-bold text-espresso">Pembayaran Pesanan</h3>
-            <p className="text-xs text-espresso-muted mt-0.5">
-              {items.reduce((s, i) => s + i.qty, 0)} item ·{' '}
-              {orderType === 'dine_in' ? 'Makan di Tempat' : 'Bungkus'}
-            </p>
+          <div className="flex items-center justify-between px-5 py-4 border-b border-hairline shrink-0">
+            <div>
+              <h3 className="text-lg font-bold text-espresso">Pembayaran Pesanan</h3>
+              <p className="text-xs text-espresso-muted mt-0.5">
+                {items.reduce((s, i) => s + i.qty, 0)} item ·{' '}
+                {orderType === 'dine_in' ? 'Makan di Tempat' : 'Bungkus'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pembayaran"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup pembayaran"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 scrollbar-subtle">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4 scrollbar-subtle">
           {!hasActiveShift && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-brand/30 bg-gold-soft px-3.5 py-2.5">
               <div className="flex items-center gap-2 text-xs text-espresso min-w-0">
@@ -376,29 +378,30 @@ export function CheckoutModal({
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-hairline bg-cream/60 flex items-center gap-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            className="min-h-[46px] px-4 rounded-xl border border-hairline bg-white text-espresso font-semibold text-sm hover:bg-cream-dark disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleSubmit}
-            className="flex-1 min-h-[46px] px-5 rounded-xl bg-crimson hover:bg-crimson-deep active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm transition-all duration-150 cursor-pointer"
-          >
-            {isSubmitting
-              ? 'Menyimpan...'
-              : method === 'kasbon'
-                ? `Simpan Kasbon · ${formatRp(total)}`
-                : `Konfirmasi Bayar · ${formatRp(total)}`}
-          </button>
+          <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_12px_-6px_rgba(43,12,16,0.08)]">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={onClose}
+              className="min-h-[46px] px-4 rounded-xl border border-hairline bg-cream text-espresso font-semibold text-sm hover:bg-cream-dark disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleSubmit}
+              className="flex-1 min-h-[46px] px-5 rounded-xl btn-warmindo active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm transition-all duration-150 cursor-pointer shadow-sm"
+            >
+              {isSubmitting
+                ? 'Menyimpan...'
+                : method === 'kasbon'
+                  ? `Simpan Kasbon · ${formatRp(total)}`
+                  : `Bayar Sekarang · ${formatRp(total)}`}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }
