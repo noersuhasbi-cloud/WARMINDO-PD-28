@@ -237,7 +237,7 @@ export function ShiftKasView() {
                       setOpeningCashDirty(true);
                       setOpeningCash(e.target.value.replace(/\D/g, ''));
                     }}
-                    className="w-full min-h-[44px] rounded-xl border border-hairline bg-cream/50 px-3.5 font-mono text-sm font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
+                    className="w-full min-h-[44px] rounded-xl border border-hairline bg-cream/50 px-3.5 text-sm font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
                   />
                 </div>
               </div>
@@ -277,7 +277,7 @@ export function ShiftKasView() {
                       Shift Aktif · {activeShift.cashierName}
                       {activeShift.shiftType ? ` (${activeShift.shiftType})` : ''}
                     </h2>
-                    <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
+                    <p className="text-xs text-espresso-muted mt-0.5 tabular-nums">
                       Dibuka {formatDateTime(activeShift.openedAt)} · {activeShiftSummary.transactionCount} transaksi
                     </p>
                   </div>
@@ -296,25 +296,25 @@ export function ShiftKasView() {
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="rounded-xl bg-cream p-3.5 border border-hairline">
                     <p className="text-xs text-espresso-muted">Modal Awal Laci</p>
-                    <p className="font-mono text-base md:text-lg font-bold tabular-nums text-espresso mt-1">
+                    <p className="text-base md:text-lg font-bold tabular-nums text-espresso mt-1">
                       {formatRp(activeShiftSummary.openingCash)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-cream p-3.5 border border-hairline">
                     <p className="text-xs text-espresso-muted">Penjualan Tunai</p>
-                    <p className="font-mono text-base md:text-lg font-bold tabular-nums text-emerald-brand mt-1">
+                    <p className="text-base md:text-lg font-bold tabular-nums text-emerald-brand mt-1">
                       {formatRp(activeShiftSummary.cashSales)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-cream p-3.5 border border-hairline">
                     <p className="text-xs text-espresso-muted">Penjualan QRIS</p>
-                    <p className="font-mono text-base md:text-lg font-bold tabular-nums text-blue-brand mt-1">
+                    <p className="text-base md:text-lg font-bold tabular-nums text-blue-brand mt-1">
                       {formatRp(activeShiftSummary.qrisSales)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-cream p-3.5 border border-hairline">
                     <p className="text-xs text-espresso-muted">Penjualan Kasbon</p>
-                    <p className="font-mono text-base md:text-lg font-bold tabular-nums text-amber-brand mt-1">
+                    <p className="text-base md:text-lg font-bold tabular-nums text-amber-brand mt-1">
                       {formatRp(activeShiftSummary.kasbonSales)}
                     </p>
                   </div>
@@ -324,25 +324,25 @@ export function ShiftKasView() {
                   <div className="space-y-2 text-sm border-t border-hairline pt-3">
                     <div className="flex justify-between">
                       <span className="text-espresso-muted">Pelunasan Kasbon (Tunai)</span>
-                      <span className="font-mono font-semibold tabular-nums text-emerald-brand">
+                      <span className="font-semibold tabular-nums text-emerald-brand">
                         +{formatRp(activeShiftSummary.kasbonPaidCash)}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-espresso-muted">Kas Masuk Lain (Tunai)</span>
-                      <span className="font-mono font-semibold tabular-nums text-emerald-brand">
+                      <span className="font-semibold tabular-nums text-emerald-brand">
                         +{formatRp(activeShiftSummary.cashIn)}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-espresso-muted">Pengeluaran dari Laci (Tunai)</span>
-                      <span className="font-mono font-semibold tabular-nums text-crimson">
+                      <span className="font-semibold tabular-nums text-crimson">
                         -{formatRp(activeShiftSummary.cashExpense)}
                       </span>
                     </div>
                     <div className="flex justify-between text-xs text-espresso-muted pt-1">
                       <span>Pelunasan Kasbon QRIS (non-laci)</span>
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {formatRp(activeShiftSummary.kasbonPaidQris)}
                       </span>
                     </div>
@@ -352,7 +352,7 @@ export function ShiftKasView() {
                     <p className="text-xs font-semibold text-crimson-deep">
                       Ekspektasi Uang Tunai di Laci
                     </p>
-                    <p className="font-mono text-2xl font-extrabold tabular-nums text-crimson mt-1">
+                    <p className="text-2xl font-extrabold tabular-nums text-crimson mt-1">
                       {formatRp(activeShiftSummary.expectedClosingCash)}
                     </p>
                     <p className="text-[11px] text-espresso-muted mt-1">
@@ -388,12 +388,12 @@ export function ShiftKasView() {
                               {s.cashierName}
                               {s.shiftType ? ` · Shift ${s.shiftType}` : ''}
                             </p>
-                            <p className="text-[11px] text-espresso-muted font-mono tabular-nums mt-0.5">
+                            <p className="text-[11px] text-espresso-muted tabular-nums mt-0.5">
                               {formatDateTime(s.openedAt)} · {summary.transactionCount} trx
                             </p>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded-lg font-mono text-xs font-bold tabular-nums shrink-0 ${
+                            className={`px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums shrink-0 ${
                               diff === 0
                                 ? 'bg-emerald-brand/10 text-emerald-brand'
                                 : diff > 0
@@ -407,13 +407,13 @@ export function ShiftKasView() {
                         <div className="grid grid-cols-2 gap-2 text-xs bg-cream rounded-xl p-2.5 border border-hairline/70">
                           <div>
                             <p className="text-espresso-muted">Ekspektasi</p>
-                            <p className="font-mono font-semibold tabular-nums text-espresso">
+                            <p className="font-semibold tabular-nums text-espresso">
                               {formatRp(s.expectedClosingCash)}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="text-espresso-muted">Aktual Fisik</p>
-                            <p className="font-mono font-bold tabular-nums text-espresso">
+                            <p className="font-bold tabular-nums text-espresso">
                               {formatRp(s.actualClosingCash ?? 0)}
                             </p>
                           </div>
@@ -445,18 +445,18 @@ export function ShiftKasView() {
                               {s.cashierName}
                               {s.shiftType ? ` · Shift ${s.shiftType}` : ''}
                             </p>
-                            <p className="text-xs text-espresso-muted font-mono tabular-nums">
+                            <p className="text-xs text-espresso-muted tabular-nums">
                               {formatDateTime(s.openedAt)} · {summary.transactionCount} trx
                             </p>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums">
+                          <td className="py-3 px-4 text-right tabular-nums">
                             {formatRp(s.expectedClosingCash)}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums">
+                          <td className="py-3 px-4 text-right font-semibold tabular-nums">
                             {formatRp(s.actualClosingCash ?? 0)}
                           </td>
                           <td
-                            className={`py-3 px-4 text-right font-mono font-bold tabular-nums ${
+                            className={`py-3 px-4 text-right font-bold tabular-nums ${
                               diff === 0
                                 ? 'text-emerald-brand'
                                 : diff > 0
@@ -566,7 +566,7 @@ export function ShiftKasView() {
                   value={entryAmount}
                   onChange={(e) => setEntryAmount(e.target.value.replace(/\D/g, ''))}
                   placeholder="25000"
-                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-cream/40 px-3 font-mono text-sm font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
+                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-cream/40 px-3 text-sm font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
                 />
               </div>
               <div>
@@ -605,7 +605,7 @@ export function ShiftKasView() {
           <div className="lg:col-span-3 rounded-2xl border border-hairline bg-white overflow-hidden self-start">
             <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
               <h3 className="text-sm font-bold text-espresso">Daftar Kas &amp; Pengeluaran</h3>
-              <span className="text-xs font-mono tabular-nums text-espresso-muted">
+              <span className="text-xs tabular-nums text-espresso-muted">
                 {state.cashEntries.length} catatan
               </span>
             </div>
@@ -637,7 +637,7 @@ export function ShiftKasView() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`font-mono text-sm font-bold tabular-nums ${
+                        className={`text-sm font-bold tabular-nums ${
                           entry.type === 'expense' ? 'text-crimson' : 'text-emerald-brand'
                         }`}
                       >
@@ -659,7 +659,7 @@ export function ShiftKasView() {
           <div className="rounded-2xl border border-hairline bg-white p-4 md:p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs text-espresso-muted">Total Piutang Kasbon Belum Lunas</p>
-              <p className="font-mono text-2xl font-extrabold tabular-nums text-amber-brand mt-0.5">
+              <p className="text-2xl font-extrabold tabular-nums text-amber-brand mt-0.5">
                 {formatRp(unpaidKasbonTotal)}
               </p>
             </div>
@@ -704,7 +704,7 @@ export function ShiftKasView() {
                           <p className="font-bold text-sm text-espresso truncate">
                             {tx.customerOrTable}
                           </p>
-                          <p className="text-[11px] text-espresso-muted font-mono tabular-nums mt-0.5 truncate">
+                          <p className="text-[11px] text-espresso-muted tabular-nums mt-0.5 truncate">
                             {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
                           </p>
                           {isPaid && (tx.paidAt || latestPayment) && (
@@ -732,7 +732,7 @@ export function ShiftKasView() {
                           <p className="text-espresso-muted">
                             Total {formatRp(tx.total)} · {tx.items.reduce((s, it) => s + it.qty, 0)} porsi
                           </p>
-                          <p className={`font-mono font-extrabold tabular-nums ${isPaid ? 'text-emerald-brand' : 'text-crimson'}`}>
+                          <p className={`font-extrabold tabular-nums ${isPaid ? 'text-emerald-brand' : 'text-crimson'}`}>
                             Sisa {formatRp(remaining)}
                           </p>
                         </div>
@@ -784,7 +784,7 @@ export function ShiftKasView() {
                         >
                           <td className="py-3 px-4">
                             <p className="font-bold text-espresso">{tx.customerOrTable}</p>
-                            <p className="text-xs text-espresso-muted font-mono tabular-nums">
+                            <p className="text-xs text-espresso-muted tabular-nums">
                               {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
                               {tx.customerPhone ? ` · ${tx.customerPhone}` : ''}
                             </p>
@@ -812,11 +812,11 @@ export function ShiftKasView() {
                               </p>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums">
+                          <td className="py-3 px-4 text-right tabular-nums">
                             {formatRp(tx.total)}
                           </td>
                           <td
-                            className={`py-3 px-4 text-right font-mono font-bold tabular-nums ${
+                            className={`py-3 px-4 text-right font-bold tabular-nums ${
                               isPaid ? 'text-emerald-brand' : 'text-crimson'
                             }`}
                           >
@@ -876,7 +876,7 @@ export function ShiftKasView() {
               <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
                 <div className="rounded-xl bg-cream border border-hairline p-3.5 flex justify-between items-center">
                   <span className="text-xs font-medium text-espresso-muted">Ekspektasi Sistem</span>
-                  <span className="font-mono font-bold tabular-nums text-espresso">
+                  <span className="font-bold tabular-nums text-espresso">
                     {formatRp(activeShiftSummary.expectedClosingCash)}
                   </span>
                 </div>
@@ -890,7 +890,7 @@ export function ShiftKasView() {
                     inputMode="numeric"
                     value={actualCash}
                     onChange={(e) => setActualCash(e.target.value.replace(/\D/g, ''))}
-                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
+                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 text-lg font-bold tabular-nums focus:border-crimson"
                   />
                   {(() => {
                     const diff =
@@ -898,7 +898,7 @@ export function ShiftKasView() {
                       activeShiftSummary.expectedClosingCash;
                     return (
                       <p
-                        className={`text-xs font-mono font-bold mt-1.5 tabular-nums ${
+                        className={`text-xs font-bold mt-1.5 tabular-nums ${
                           diff === 0
                             ? 'text-emerald-brand'
                             : diff > 0

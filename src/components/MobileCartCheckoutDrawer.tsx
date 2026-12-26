@@ -172,7 +172,7 @@ export function MobileCartCheckoutDrawer({
                   {editingBillCode ? `Edit ${editingBillCode}` : 'Keranjang & Bayar'}
                 </h2>
                 {totalQty > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-gold-soft border border-gold text-[11px] font-mono font-bold tabular-nums text-espresso shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-gold-soft border border-gold text-[11px] font-bold tabular-nums text-espresso shrink-0">
                     {totalQty} item
                   </span>
                 )}
@@ -326,11 +326,11 @@ export function MobileCartCheckoutDrawer({
                               {[item.modifierLabel, item.note].filter(Boolean).join(' · ')}
                             </p>
                           )}
-                          <p className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                          <p className="text-xs tabular-nums text-espresso-muted mt-0.5">
                             {formatRp(unit)} / porsi
                           </p>
                         </div>
-                        <p className="text-sm font-extrabold font-mono tabular-nums text-espresso shrink-0">
+                        <p className="text-sm font-extrabold tabular-nums text-espresso shrink-0">
                           {formatRp(lineTotal)}
                         </p>
                       </div>
@@ -345,7 +345,7 @@ export function MobileCartCheckoutDrawer({
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="w-8 text-center font-mono text-xs font-bold tabular-nums">
+                          <span className="w-8 text-center text-xs font-bold tabular-nums">
                             {item.qty}
                           </span>
                           <button
@@ -391,7 +391,7 @@ export function MobileCartCheckoutDrawer({
                     >
                       <Plus className="w-3.5 h-3.5 text-crimson shrink-0" />
                       <span className="truncate max-w-[130px]">{menu.name}</span>
-                      <span className="font-mono tabular-nums text-[11px] text-espresso-muted">
+                      <span className="tabular-nums text-[11px] text-espresso-muted">
                         {formatRp(menu.sellPrice)}
                       </span>
                     </button>
@@ -431,7 +431,7 @@ export function MobileCartCheckoutDrawer({
                     }}
                     placeholder="0"
                     aria-label="Nominal diskon"
-                    className="w-24 min-h-[36px] rounded-lg border border-hairline bg-white px-2.5 text-right font-mono text-xs font-semibold tabular-nums text-espresso focus:border-crimson"
+                    className="w-24 min-h-[36px] rounded-lg border border-hairline bg-white px-2.5 text-right text-xs font-semibold tabular-nums text-espresso focus:border-crimson"
                   />
                 </div>
               </div>
@@ -439,17 +439,17 @@ export function MobileCartCheckoutDrawer({
               <div className="space-y-1 text-xs pt-1">
                 <div className="flex justify-between text-espresso-muted">
                   <span>Subtotal</span>
-                  <span className="font-mono tabular-nums">{formatRp(subtotal)}</span>
+                  <span className="tabular-nums">{formatRp(subtotal)}</span>
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-brand">
                     <span>Diskon</span>
-                    <span className="font-mono tabular-nums">-{formatRp(discountAmount)}</span>
+                    <span className="tabular-nums">-{formatRp(discountAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-espresso-muted">
                   <span>Estimasi HPP · Laba Kotor</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatRp(totalHpp)} ·{' '}
                     <span className={estProfit >= 0 ? 'text-emerald-brand font-semibold' : 'text-crimson font-semibold'}>
                       {formatRp(estProfit)}
@@ -458,7 +458,7 @@ export function MobileCartCheckoutDrawer({
                 </div>
                 <div className="flex items-baseline justify-between pt-2 border-t border-hairline">
                   <span className="text-sm font-bold text-espresso">Total Tagihan</span>
-                  <span className="text-xl font-extrabold font-mono tabular-nums text-crimson">
+                  <span className="text-xl font-extrabold tabular-nums text-crimson">
                     {formatRp(total)}
                   </span>
                 </div>
@@ -510,7 +510,7 @@ export function MobileCartCheckoutDrawer({
                         setCashInput(e.target.value.replace(/\D/g, ''));
                         setError('');
                       }}
-                      className="w-full min-h-[46px] rounded-xl border border-hairline bg-cream/30 px-3.5 font-mono text-lg font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
+                      className="w-full min-h-[46px] rounded-xl border border-hairline bg-cream/30 px-3.5 text-lg font-bold tabular-nums text-espresso focus:border-crimson focus:bg-white"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -534,7 +534,7 @@ export function MobileCartCheckoutDrawer({
                           setCashInput(String(amt));
                           setError('');
                         }}
-                        className="min-h-[36px] px-3 rounded-lg border border-hairline bg-cream text-espresso text-xs font-mono font-semibold tabular-nums cursor-pointer"
+                        className="min-h-[36px] px-3 rounded-lg border border-hairline bg-cream text-espresso text-xs font-semibold tabular-nums cursor-pointer"
                       >
                         {formatRp(amt)}
                       </button>
@@ -545,7 +545,7 @@ export function MobileCartCheckoutDrawer({
                       {changeAmount >= 0 ? 'Kembalian' : 'Kurang Bayar'}
                     </span>
                     <span
-                      className={`font-mono text-base font-extrabold tabular-nums ${
+                      className={`text-base font-extrabold tabular-nums ${
                         changeAmount >= 0 ? 'text-emerald-brand' : 'text-crimson'
                       }`}
                     >
@@ -560,7 +560,7 @@ export function MobileCartCheckoutDrawer({
                   <p className="text-xs font-bold text-blue-brand">Konfirmasi Pembayaran QRIS</p>
                   <p className="text-xs text-espresso-muted leading-relaxed">
                     Pastikan pelanggan telah membayar sebesar{' '}
-                    <strong className="font-mono text-espresso tabular-nums">{formatRp(total)}</strong>{' '}
+                    <strong className="text-espresso tabular-nums">{formatRp(total)}</strong>{' '}
                     melalui scan QRIS sebelum menekan Bayar Sekarang.
                   </p>
                 </div>
@@ -604,7 +604,7 @@ export function MobileCartCheckoutDrawer({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="08xx-xxxx-xxxx"
-                      className="w-full min-h-[42px] rounded-xl border border-hairline bg-white px-3 text-sm font-mono text-espresso focus:border-amber-brand"
+                      className="w-full min-h-[42px] rounded-xl border border-hairline bg-white px-3 text-sm tabular-nums text-espresso focus:border-amber-brand"
                     />
                   </div>
                 </div>

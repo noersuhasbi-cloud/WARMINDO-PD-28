@@ -340,14 +340,14 @@ export function KeuanganView() {
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="min-h-[38px] rounded-lg border border-hairline bg-white px-2.5 font-mono text-xs text-espresso"
+              className="min-h-[38px] rounded-lg border border-hairline bg-white px-2.5 tabular-nums text-xs text-espresso"
             />
             <span className="text-espresso-muted">s/d</span>
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="min-h-[38px] rounded-lg border border-hairline bg-white px-2.5 font-mono text-xs text-espresso"
+              className="min-h-[38px] rounded-lg border border-hairline bg-white px-2.5 tabular-nums text-xs text-espresso"
             />
           </div>
         )}
@@ -357,25 +357,25 @@ export function KeuanganView() {
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <div className="rounded-2xl border border-hairline bg-white p-4">
           <p className="text-xs text-espresso-muted">Omzet Kotor</p>
-          <p className="font-mono text-lg font-extrabold tabular-nums text-espresso mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-espresso mt-1">
             {formatRp(metrics.omzet)}
           </p>
         </div>
         <div className="rounded-2xl border border-hairline bg-white p-4">
           <p className="text-xs text-espresso-muted">Total HPP</p>
-          <p className="font-mono text-lg font-extrabold tabular-nums text-espresso-muted mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-espresso-muted mt-1">
             {formatRp(metrics.totalHpp)}
           </p>
         </div>
         <div className="rounded-2xl border border-hairline bg-white p-4">
           <p className="text-xs text-espresso-muted">Laba Kotor</p>
-          <p className="font-mono text-lg font-extrabold tabular-nums text-espresso mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-espresso mt-1">
             {formatRp(metrics.labaKotor)}
           </p>
         </div>
         <div className="rounded-2xl border border-hairline bg-white p-4">
           <p className="text-xs text-espresso-muted">Pengeluaran</p>
-          <p className="font-mono text-lg font-extrabold tabular-nums text-crimson mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-crimson mt-1">
             {formatRp(metrics.totalExpense)}
           </p>
         </div>
@@ -384,7 +384,7 @@ export function KeuanganView() {
             Laba Bersih · {metrics.marginPct}%
           </p>
           <p
-            className={`font-mono text-lg font-extrabold tabular-nums mt-1 ${
+            className={`text-lg font-extrabold tabular-nums mt-1 ${
               metrics.labaBersih >= 0 ? 'text-emerald-brand' : 'text-crimson'
             }`}
           >
@@ -393,7 +393,7 @@ export function KeuanganView() {
         </div>
         <div className="rounded-2xl border border-amber-brand/30 bg-gold-soft/70 p-4">
           <p className="text-xs font-semibold text-amber-brand">Kasbon Belum Lunas</p>
-          <p className="font-mono text-lg font-extrabold tabular-nums text-amber-brand mt-1">
+          <p className="text-lg font-extrabold tabular-nums text-amber-brand mt-1">
             {formatRp(metrics.unpaidKasbonAll)}
           </p>
         </div>
@@ -447,7 +447,8 @@ export function KeuanganView() {
                       borderRadius: 12,
                       borderColor: '#E7DCCB',
                       fontSize: 12,
-                      fontFamily: 'JetBrains Mono, monospace',
+                      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                      fontVariantNumeric: 'tabular-nums lining-nums',
                     }}
                   />
                   <Legend
@@ -497,7 +498,8 @@ export function KeuanganView() {
                       borderRadius: 12,
                       borderColor: '#E7DCCB',
                       fontSize: 12,
-                      fontFamily: 'JetBrains Mono, monospace',
+                      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                      fontVariantNumeric: 'tabular-nums lining-nums',
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -552,7 +554,8 @@ export function KeuanganView() {
                     borderRadius: 12,
                     borderColor: '#E7DCCB',
                     fontSize: 12,
-                    fontFamily: 'JetBrains Mono, monospace',
+                    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                    fontVariantNumeric: 'tabular-nums lining-nums',
                   }}
                 />
                 <Bar dataKey="count" fill="#F59E0B" radius={[6, 6, 0, 0]} maxBarSize={36} />
@@ -584,14 +587,14 @@ export function KeuanganView() {
                       </span>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-espresso truncate">{item.name}</p>
-                        <p className="text-[11px] text-espresso-muted font-mono tabular-nums">
+                        <p className="text-[11px] text-espresso-muted tabular-nums">
                           {item.qty} terjual · Omzet {formatRp(item.revenue)}
                         </p>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[10px] text-espresso-muted font-medium">Laba Kotor</p>
-                      <p className="font-mono text-xs font-extrabold tabular-nums text-emerald-brand">
+                      <p className="text-xs font-extrabold tabular-nums text-emerald-brand">
                         {formatRp(item.profit)}
                       </p>
                     </div>
@@ -614,11 +617,11 @@ export function KeuanganView() {
                     {topMenu.map((item) => (
                       <tr key={item.name}>
                         <td className="py-2.5 px-4 font-semibold text-espresso">{item.name}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">{item.qty}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right tabular-nums">{item.qty}</td>
+                        <td className="py-2.5 px-4 text-right tabular-nums">
                           {formatRp(item.revenue)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-emerald-brand">
+                        <td className="py-2.5 px-4 text-right font-bold tabular-nums text-emerald-brand">
                           {formatRp(item.profit)}
                         </td>
                       </tr>
@@ -648,7 +651,7 @@ export function KeuanganView() {
                       {e.category} · {formatDateShort(e.created_at)}
                     </p>
                   </div>
-                  <span className="font-mono text-xs font-bold tabular-nums text-crimson shrink-0">
+                  <span className="text-xs font-bold tabular-nums text-crimson shrink-0">
                     -{formatRp(e.amount)}
                   </span>
                 </div>

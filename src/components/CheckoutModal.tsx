@@ -158,12 +158,12 @@ export function CheckoutModal({
             <div>
               <p className="text-xs text-espresso-muted">Total Tagihan</p>
               {discountAmount > 0 && (
-                <p className="text-xs text-emerald-brand font-mono tabular-nums mt-0.5">
+                <p className="text-xs text-emerald-brand tabular-nums mt-0.5">
                   Subtotal {formatRp(subtotal)} − Diskon {formatRp(discountAmount)}
                 </p>
               )}
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-crimson">
+            <p className="text-2xl font-bold tabular-nums text-crimson">
               {formatRp(total)}
             </p>
           </div>
@@ -189,7 +189,7 @@ export function CheckoutModal({
                   >
                     <Plus className="w-3.5 h-3.5 text-crimson shrink-0" />
                     <span className="truncate max-w-[140px]">{menu.name}</span>
-                    <span className="font-mono tabular-nums text-[11px] text-espresso-muted">
+                    <span className="tabular-nums text-[11px] text-espresso-muted">
                       {formatRp(menu.sellPrice)}
                     </span>
                   </button>
@@ -245,7 +245,7 @@ export function CheckoutModal({
                     setCashInput(digits);
                     setError('');
                   }}
-                  className="w-full min-h-[48px] rounded-xl border border-hairline bg-white px-4 font-mono text-lg font-bold tabular-nums text-espresso focus:border-crimson"
+                  className="w-full min-h-[48px] rounded-xl border border-hairline bg-white px-4 text-lg font-bold tabular-nums text-espresso focus:border-crimson"
                 />
               </div>
 
@@ -268,7 +268,7 @@ export function CheckoutModal({
                       setCashInput(String(amt));
                       setError('');
                     }}
-                    className="min-h-[38px] px-3 rounded-lg border border-hairline bg-cream text-espresso text-xs font-mono font-semibold tabular-nums hover:border-espresso/40 transition-colors cursor-pointer"
+                    className="min-h-[38px] px-3 rounded-lg border border-hairline bg-cream text-espresso text-xs font-semibold tabular-nums hover:border-espresso/40 transition-colors cursor-pointer"
                   >
                     {formatRp(amt)}
                   </button>
@@ -280,7 +280,7 @@ export function CheckoutModal({
                   {changeAmount >= 0 ? 'Kembalian' : 'Kurang Bayar'}
                 </span>
                 <span
-                  className={`font-mono text-lg font-bold tabular-nums ${
+                  className={`text-lg font-bold tabular-nums ${
                     changeAmount >= 0 ? 'text-emerald-brand' : 'text-crimson'
                   }`}
                 >
@@ -295,7 +295,7 @@ export function CheckoutModal({
               <p className="font-semibold text-blue-brand">Pembayaran QRIS / Transfer</p>
               <p className="text-xs text-espresso-muted leading-relaxed">
                 Pastikan pelanggan sudah menyelesaikan scan QRIS sebesar{' '}
-                <span className="font-mono font-semibold text-espresso tabular-nums">
+                <span className="font-semibold text-espresso tabular-nums">
                   {formatRp(total)}
                 </span>{' '}
                 dan notifikasi pembayaran masuk sebelum menekan konfirmasi.
@@ -342,7 +342,7 @@ export function CheckoutModal({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="08xx-xxxx-xxxx"
-                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm font-mono text-espresso focus:border-amber-brand"
+                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm tabular-nums text-espresso focus:border-amber-brand"
                 />
               </div>
             </div>

@@ -399,7 +399,7 @@ export function KasirView({
                   )}
                   <span>{cat}</span>
                   {isFav && favoriteCount > 0 && (
-                    <span className="font-mono text-[10px] opacity-80">({favoriteCount})</span>
+                    <span className="tabular-nums text-[10px] opacity-80">({favoriteCount})</span>
                   )}
                 </button>
               );
@@ -479,7 +479,7 @@ export function KasirView({
                           </span>
                         )}
                         {countInCart > 0 && (
-                          <span className="absolute top-2 right-2 min-w-[24px] h-6 px-1.5 rounded-full btn-warmindo text-white font-mono text-xs font-bold tabular-nums flex items-center justify-center shadow-sm">
+                          <span className="absolute top-2 right-2 min-w-[24px] h-6 px-1.5 rounded-full btn-warmindo text-white text-xs font-bold tabular-nums flex items-center justify-center shadow-sm">
                             {countInCart}
                           </span>
                         )}
@@ -517,7 +517,7 @@ export function KasirView({
 
                     {/* Thumb-friendly price + direct +/- controls */}
                     <div className="px-3 pb-2.5 pt-1 flex items-center justify-between gap-1.5">
-                      <span className="font-mono text-[13.5px] font-extrabold tabular-nums text-crimson truncate">
+                      <span className="text-[13.5px] font-extrabold tabular-nums text-crimson truncate">
                         {formatRp(item.sellPrice)}
                       </span>
 
@@ -531,7 +531,7 @@ export function KasirView({
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="min-w-[20px] text-center font-mono text-xs font-extrabold tabular-nums text-espresso">
+                          <span className="min-w-[20px] text-center text-xs font-extrabold tabular-nums text-espresso">
                             {countInCart}
                           </span>
                           <button
@@ -595,14 +595,14 @@ export function KasirView({
             className="w-full min-h-[56px] px-3 py-2 rounded-2xl btn-warmindo shadow-xl ring-1 ring-gold/45 flex items-center justify-between gap-2.5 text-left cursor-pointer active:scale-[0.99] transition-transform"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="min-w-[28px] h-7 px-1.5 rounded-lg bg-gold text-espresso font-mono text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0">
+              <span className="min-w-[28px] h-7 px-1.5 rounded-lg bg-gold text-espresso text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0">
                 {totalQty}
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-white/85 leading-none truncate">
                   {editingBill ? editingBill.billCode : `${totalQty} item di keranjang`}
                 </p>
-                <p className="font-mono text-sm font-extrabold tabular-nums text-gold mt-0.5 leading-none">
+                <p className="text-sm font-extrabold tabular-nums text-gold mt-0.5 leading-none">
                   {formatRp(total)}
                 </p>
               </div>

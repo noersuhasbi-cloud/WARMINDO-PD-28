@@ -136,7 +136,7 @@ export function KasbonDetailModal({
                 <h3 className="text-base md:text-lg font-extrabold text-espresso truncate">
                   {step === 'detail' ? 'Detail Kasbon' : 'Konfirmasi Pelunasan Kasbon'}
                 </h3>
-                <p className="text-xs text-espresso-muted font-mono tabular-nums truncate">
+                <p className="text-xs text-espresso-muted tabular-nums truncate">
                   {transaction.invoiceNo} · {formatDateTime(transaction.createdAt)}
                 </p>
               </div>
@@ -165,7 +165,7 @@ export function KasbonDetailModal({
                       {transaction.customerOrTable}
                     </p>
                     {transaction.customerPhone && (
-                      <p className="text-xs font-mono text-espresso-muted flex items-center gap-1 mt-0.5">
+                      <p className="text-xs tabular-nums text-espresso-muted flex items-center gap-1 mt-0.5">
                         <Phone className="w-3.5 h-3.5 shrink-0" />
                         <span>{transaction.customerPhone}</span>
                       </p>
@@ -202,7 +202,7 @@ export function KasbonDetailModal({
                   <div className="pt-2 border-t border-emerald-brand/25 flex items-center justify-between gap-2 text-xs text-emerald-brand font-semibold">
                     <span>Dilunasi via {(transaction.settlementMethod || kasbonPayments[0]?.method || 'tunai').toUpperCase()}</span>
                     {transaction.paidAt && (
-                      <span className="font-mono tabular-nums">{formatDateTime(transaction.paidAt)}</span>
+                      <span className="tabular-nums">{formatDateTime(transaction.paidAt)}</span>
                     )}
                   </div>
                 )}
@@ -215,7 +215,7 @@ export function KasbonDetailModal({
                     <Receipt className="w-3.5 h-3.5 text-crimson" />
                     <span>Rincian Pesanan</span>
                   </span>
-                  <span className="text-xs font-mono tabular-nums text-espresso-muted">
+                  <span className="text-xs tabular-nums text-espresso-muted">
                     {transaction.items.reduce((s, it) => s + it.qty, 0)} porsi
                   </span>
                 </div>
@@ -227,7 +227,7 @@ export function KasbonDetailModal({
                       <div key={item.lineId} className="px-4 py-2.5 flex items-start justify-between gap-3 text-xs">
                         <div className="min-w-0 flex-1">
                           <p className="font-bold text-espresso leading-snug">
-                            <span className="font-mono tabular-nums text-crimson">{item.qty}x</span>{' '}
+                            <span className="tabular-nums text-crimson">{item.qty}x</span>{' '}
                             {item.name}
                           </p>
                           {(item.modifierLabel || item.note) && (
@@ -235,11 +235,11 @@ export function KasbonDetailModal({
                               {[item.modifierLabel, item.note].filter(Boolean).join(' · ')}
                             </p>
                           )}
-                          <p className="text-[11px] font-mono tabular-nums text-espresso-muted">
+                          <p className="text-[11px] tabular-nums text-espresso-muted">
                             {formatRp(unit)} / porsi
                           </p>
                         </div>
-                        <span className="font-mono font-bold tabular-nums text-espresso shrink-0">
+                        <span className="font-bold tabular-nums text-espresso shrink-0">
                           {formatRp(lineTotal)}
                         </span>
                       </div>
@@ -252,28 +252,28 @@ export function KasbonDetailModal({
               <div className="rounded-2xl border border-hairline bg-cream/60 p-4 space-y-1.5 text-xs">
                 <div className="flex justify-between text-espresso-muted">
                   <span>Subtotal</span>
-                  <span className="font-mono tabular-nums">{formatRp(transaction.subtotal)}</span>
+                  <span className="tabular-nums">{formatRp(transaction.subtotal)}</span>
                 </div>
                 {transaction.discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-brand">
                     <span>Diskon</span>
-                    <span className="font-mono tabular-nums">-{formatRp(transaction.discountAmount)}</span>
+                    <span className="tabular-nums">-{formatRp(transaction.discountAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-sm text-espresso pt-1.5 border-t border-hairline">
                   <span>Total Tagihan Kasbon</span>
-                  <span className="font-mono tabular-nums">{formatRp(transaction.total)}</span>
+                  <span className="tabular-nums">{formatRp(transaction.total)}</span>
                 </div>
                 {transaction.paidAmount > 0 && (
                   <div className="flex justify-between text-emerald-brand font-semibold">
                     <span>Sudah Dibayar</span>
-                    <span className="font-mono tabular-nums">-{formatRp(transaction.paidAmount)}</span>
+                    <span className="tabular-nums">-{formatRp(transaction.paidAmount)}</span>
                   </div>
                 )}
                 <div className="flex items-baseline justify-between pt-1.5 border-t border-hairline">
                   <span className="text-sm font-extrabold text-espresso">Sisa Tagihan</span>
                   <span
-                    className={`font-mono text-xl font-extrabold tabular-nums ${
+                    className={`text-xl font-extrabold tabular-nums ${
                       isPaid ? 'text-emerald-brand' : 'text-amber-brand'
                     }`}
                   >
@@ -295,12 +295,12 @@ export function KasbonDetailModal({
                           <p className="font-bold text-espresso">
                             {kp.method === 'tunai' ? 'Tunai (Masuk Laci)' : 'QRIS'}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-espresso-muted">
+                          <p className="text-[11px] tabular-nums text-espresso-muted">
                             {formatDateTime(kp.createdAt)}
                             {kp.note ? ` · ${kp.note}` : ''}
                           </p>
                         </div>
-                        <span className="font-mono font-bold tabular-nums text-emerald-brand shrink-0">
+                        <span className="font-bold tabular-nums text-emerald-brand shrink-0">
                           +{formatRp(kp.amount)}
                         </span>
                       </div>
@@ -319,7 +319,7 @@ export function KasbonDetailModal({
                   </p>
                   <p className="text-[11px] text-espresso-muted">Sisa Tagihan Kasbon</p>
                 </div>
-                <span className="font-mono text-lg font-extrabold tabular-nums text-amber-brand shrink-0">
+                <span className="text-lg font-extrabold tabular-nums text-amber-brand shrink-0">
                   {formatRp(remaining)}
                 </span>
               </div>
@@ -356,7 +356,7 @@ export function KasbonDetailModal({
                     setCashTouched(false);
                     setError('');
                   }}
-                  className="w-full min-h-[46px] rounded-xl border border-hairline bg-white px-3.5 font-mono text-lg font-bold tabular-nums text-espresso focus:border-crimson"
+                  className="w-full min-h-[46px] rounded-xl border border-hairline bg-white px-3.5 text-lg font-bold tabular-nums text-espresso focus:border-crimson"
                 />
               </div>
 
@@ -414,7 +414,7 @@ export function KasbonDetailModal({
                         setCashReceivedInput(e.target.value.replace(/\D/g, ''));
                         setError('');
                       }}
-                      className="w-full min-h-[46px] rounded-xl border border-hairline bg-white px-3.5 font-mono text-lg font-bold tabular-nums text-espresso focus:border-crimson"
+                      className="w-full min-h-[46px] rounded-xl border border-hairline bg-white px-3.5 text-lg font-bold tabular-nums text-espresso focus:border-crimson"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -438,7 +438,7 @@ export function KasbonDetailModal({
                           setCashReceivedInput(String(amt));
                           setError('');
                         }}
-                        className="min-h-[36px] px-3 rounded-lg border border-hairline bg-white text-espresso text-xs font-mono font-semibold tabular-nums cursor-pointer"
+                        className="min-h-[36px] px-3 rounded-lg border border-hairline bg-white text-espresso text-xs font-semibold tabular-nums cursor-pointer"
                       >
                         {formatRp(amt)}
                       </button>
@@ -449,7 +449,7 @@ export function KasbonDetailModal({
                       {changeAmount >= 0 ? 'Kembalian' : 'Kurang Bayar'}
                     </span>
                     <span
-                      className={`font-mono text-base font-extrabold tabular-nums ${
+                      className={`text-base font-extrabold tabular-nums ${
                         changeAmount >= 0 ? 'text-emerald-brand' : 'text-crimson'
                       }`}
                     >
@@ -462,7 +462,7 @@ export function KasbonDetailModal({
                   <p className="font-bold text-blue-brand mb-0.5">Konfirmasi Pelunasan QRIS</p>
                   <p>
                     Pastikan pembayaran QRIS sebesar{' '}
-                    <strong className="font-mono text-espresso tabular-nums">
+                    <strong className="text-espresso tabular-nums">
                       {formatRp(parsedPayAmount)}
                     </strong>{' '}
                     sudah diterima sebelum menekan konfirmasi. Saldo masuk ke rekap QRIS shift berjalan.

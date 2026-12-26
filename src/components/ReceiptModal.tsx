@@ -115,7 +115,7 @@ export function ReceiptModal({
                   key={w}
                   type="button"
                   onClick={() => onChangePaperWidth(w)}
-                  className={`px-2.5 py-1 rounded-md font-mono font-semibold transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md tabular-nums font-semibold transition-colors cursor-pointer ${
                     settings.paperWidth === w
                       ? 'bg-crimson text-white'
                       : 'text-espresso-muted hover:text-espresso'
@@ -131,7 +131,7 @@ export function ReceiptModal({
           <div
             id="thermal-receipt-print"
             data-paper={settings.paperWidth}
-            className={`mx-auto bg-white border border-dashed border-espresso/25 p-4 text-espresso font-mono tabular-nums shadow-sm ${
+            className={`mx-auto bg-white border border-dashed border-espresso/25 p-4 text-espresso tabular-nums shadow-sm ${
               settings.paperWidth === '58mm' ? 'max-w-[240px] text-[11px]' : 'max-w-[310px] text-xs'
             }`}
           >

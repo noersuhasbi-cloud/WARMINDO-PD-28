@@ -116,7 +116,7 @@ function WarkopShell() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
-                  <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-gold text-espresso font-mono text-[11px] font-extrabold tabular-nums flex items-center justify-center shrink-0">
+                  <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-gold text-espresso text-[11px] font-extrabold tabular-nums flex items-center justify-center shrink-0">
                     {item.badge}
                   </span>
                 )}
@@ -220,7 +220,7 @@ function WarkopShell() {
               <div className="relative">
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
                 {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-gold text-espresso font-mono text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-gold text-espresso text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
                     {item.badge}
                   </span>
                 )}

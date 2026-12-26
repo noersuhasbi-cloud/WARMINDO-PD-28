@@ -200,7 +200,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                         <h3 className="text-base font-bold text-espresso truncate">
                           {bill.tableOrName}
                         </h3>
-                        <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
+                        <p className="text-xs text-espresso-muted mt-0.5 tabular-nums">
                           {bill.billCode} · {bill.orderType === 'dine_in' ? 'Makan Sini' : 'Bungkus'} ·{' '}
                           {timeAgoShort(bill.updatedAt)}
                         </p>
@@ -214,11 +214,11 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                       {bill.items.slice(0, 5).map((item) => (
                         <div key={item.lineId} className="flex justify-between gap-2">
                           <span className="text-espresso truncate">
-                            <span className="font-mono font-bold tabular-nums">{item.qty}x</span>{' '}
+                            <span className="font-bold tabular-nums">{item.qty}x</span>{' '}
                             {item.name}
                             {item.modifierLabel ? ` (${item.modifierLabel})` : ''}
                           </span>
-                          <span className="font-mono tabular-nums text-espresso-muted shrink-0">
+                          <span className="tabular-nums text-espresso-muted shrink-0">
                             {formatRp((item.basePrice + item.modifierPrice) * item.qty)}
                           </span>
                         </div>
@@ -232,7 +232,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
 
                     <div className="flex items-baseline justify-between">
                       <span className="text-xs text-espresso-muted">{qtyTotal} porsi · Total</span>
-                      <span className="font-mono text-lg font-extrabold tabular-nums text-crimson">
+                      <span className="text-lg font-extrabold tabular-nums text-crimson">
                         {formatRp(totals.total)}
                       </span>
                     </div>
@@ -427,7 +427,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                           <p className="font-bold text-sm text-espresso truncate">
                             {tx.customerOrTable}
                           </p>
-                          <p className="font-mono text-[11px] text-espresso-muted tabular-nums mt-0.5 truncate">
+                          <p className="text-[11px] text-espresso-muted tabular-nums mt-0.5 truncate">
                             {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
                           </p>
                           <p className="text-[11px] text-espresso-muted mt-0.5 truncate">
@@ -435,7 +435,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                             {shiftLabel ? ` · Shift: ${shiftLabel}` : ''}
                           </p>
                         </div>
-                        <p className="font-mono text-sm font-extrabold tabular-nums text-crimson shrink-0 whitespace-nowrap">
+                        <p className="text-sm font-extrabold tabular-nums text-crimson shrink-0 whitespace-nowrap">
                           {formatRp(tx.total)}
                         </p>
                       </div>
@@ -547,7 +547,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                             }`}
                           >
                             <td className="py-3 px-4">
-                              <p className="font-mono text-xs font-bold text-espresso tabular-nums">
+                              <p className="text-xs font-bold text-espresso tabular-nums">
                                 {tx.invoiceNo}
                               </p>
                               <p className="text-xs text-espresso-muted">
@@ -581,7 +581,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                                 </p>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-espresso whitespace-nowrap">
+                            <td className="py-3 px-4 text-right font-bold tabular-nums text-espresso whitespace-nowrap">
                               <p>{formatRp(tx.total)}</p>
                               {canSettle && (
                                 <p className="text-[11px] font-semibold text-amber-brand">

@@ -166,7 +166,7 @@ export function MenuImportModal({
               {EXCEL_TEMPLATE_COLUMNS.map((col) => (
                 <code
                   key={col}
-                  className="px-2 py-0.5 rounded-md bg-white border border-hairline font-mono text-[11px] text-espresso"
+                  className="px-2 py-0.5 rounded-md bg-white border border-hairline tabular-nums text-[11px] text-espresso"
                 >
                   {col}
                 </code>
@@ -237,19 +237,19 @@ export function MenuImportModal({
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="rounded-xl border border-hairline bg-cream px-3 py-2.5">
                     <p className="text-[11px] text-espresso-muted">Total Baris</p>
-                    <p className="font-mono text-base font-extrabold tabular-nums text-espresso">
+                    <p className="text-base font-extrabold tabular-nums text-espresso">
                       {parseResult.totalRows}
                     </p>
                   </div>
                   <div className="rounded-xl border border-emerald-brand/30 bg-emerald-brand/5 px-3 py-2.5">
                     <p className="text-[11px] font-semibold text-emerald-brand">Valid</p>
-                    <p className="font-mono text-base font-extrabold tabular-nums text-emerald-brand">
+                    <p className="text-base font-extrabold tabular-nums text-emerald-brand">
                       {validCount}
                     </p>
                   </div>
                   <div className="rounded-xl border border-crimson/30 bg-crimson-soft px-3 py-2.5">
                     <p className="text-[11px] font-semibold text-crimson">Error</p>
-                    <p className="font-mono text-base font-extrabold tabular-nums text-crimson">
+                    <p className="text-base font-extrabold tabular-nums text-crimson">
                       {errorCount}
                     </p>
                   </div>
@@ -279,7 +279,7 @@ export function MenuImportModal({
                   <p className="text-xs font-bold text-espresso">
                     Penanganan Duplikat (Nama &amp; Kategori Sama)
                     {duplicateCount > 0 && (
-                      <span className="ml-1.5 font-mono text-amber-brand">
+                      <span className="ml-1.5 tabular-nums text-amber-brand">
                         ({duplicateCount} ditemukan)
                       </span>
                     )}
@@ -327,7 +327,7 @@ export function MenuImportModal({
                             key={`${row.rowNumber}-${row.name}`}
                             className={row.status === 'error' ? 'bg-crimson-soft/40' : ''}
                           >
-                            <td className="py-2 px-3 font-mono tabular-nums text-espresso-muted">
+                            <td className="py-2 px-3 tabular-nums text-espresso-muted">
                               {row.rowNumber}
                             </td>
                             <td className="py-2 px-3">
@@ -340,10 +340,10 @@ export function MenuImportModal({
                                 {row.isQuickCheckout ? ' · Cepat' : ''}
                               </p>
                             </td>
-                            <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                            <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
                               {row.sellPrice > 0 ? formatRp(row.sellPrice) : '-'}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono tabular-nums text-espresso-muted whitespace-nowrap">
+                            <td className="py-2 px-3 text-right tabular-nums text-espresso-muted whitespace-nowrap">
                               {row.hpp >= 0 ? formatRp(row.hpp) : '-'}
                             </td>
                             <td className="py-2 px-3">

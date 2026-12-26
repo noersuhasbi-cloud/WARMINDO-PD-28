@@ -61,7 +61,7 @@ export function CartPanel({
               {editingBillCode ? `Edit ${editingBillCode}` : 'Keranjang Pesanan'}
             </h2>
             {totalQty > 0 && (
-              <span className="text-xs font-mono tabular-nums text-espresso-muted">
+              <span className="text-xs tabular-nums text-espresso-muted">
                 · {totalQty} item
               </span>
             )}
@@ -175,11 +175,11 @@ export function CartPanel({
                           {[item.modifierLabel, item.note].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <p className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                      <p className="text-xs tabular-nums text-espresso-muted mt-0.5">
                         {formatRp(unit)} / porsi
                       </p>
                     </div>
-                    <p className="text-sm font-bold font-mono tabular-nums text-espresso shrink-0">
+                    <p className="text-sm font-bold tabular-nums text-espresso shrink-0">
                       {formatRp(lineTotal)}
                     </p>
                   </div>
@@ -194,7 +194,7 @@ export function CartPanel({
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="w-8 text-center font-mono text-xs font-bold tabular-nums">
+                      <span className="w-8 text-center text-xs font-bold tabular-nums">
                         {item.qty}
                       </span>
                       <button
@@ -255,7 +255,7 @@ export function CartPanel({
               }}
               placeholder="0"
               aria-label="Nominal diskon"
-              className="w-24 min-h-[34px] rounded-lg border border-hairline bg-white px-2.5 text-right font-mono text-xs font-semibold tabular-nums text-espresso focus:border-crimson"
+              className="w-24 min-h-[34px] rounded-lg border border-hairline bg-white px-2.5 text-right text-xs font-semibold tabular-nums text-espresso focus:border-crimson"
             />
           </div>
         </div>
@@ -264,17 +264,17 @@ export function CartPanel({
         <div className="space-y-1 text-xs">
           <div className="flex justify-between text-espresso-muted">
             <span>Subtotal</span>
-            <span className="font-mono tabular-nums">{formatRp(subtotal)}</span>
+            <span className="tabular-nums">{formatRp(subtotal)}</span>
           </div>
           {discountAmount > 0 && (
             <div className="flex justify-between text-emerald-brand">
               <span>Diskon</span>
-              <span className="font-mono tabular-nums">-{formatRp(discountAmount)}</span>
+              <span className="tabular-nums">-{formatRp(discountAmount)}</span>
             </div>
           )}
           <div className="flex justify-between text-espresso-muted">
             <span>Estimasi HPP · Laba Kotor</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               {formatRp(totalHpp)} ·{' '}
               <span className={estProfit >= 0 ? 'text-emerald-brand font-semibold' : 'text-crimson font-semibold'}>
                 {formatRp(estProfit)}
@@ -283,7 +283,7 @@ export function CartPanel({
           </div>
           <div className="flex items-baseline justify-between pt-1.5 border-t border-hairline">
             <span className="text-sm font-bold text-espresso">Total Tagihan</span>
-            <span className="text-xl font-extrabold font-mono tabular-nums text-crimson">
+            <span className="text-xl font-extrabold tabular-nums text-crimson">
               {formatRp(total)}
             </span>
           </div>

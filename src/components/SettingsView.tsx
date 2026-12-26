@@ -59,7 +59,7 @@ export function SettingsView() {
               <Icon className="w-4 h-4 shrink-0" />
               <span>{t.label}</span>
               {t.badge !== undefined && (
-                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-gold text-espresso tabular-nums">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gold text-espresso tabular-nums">
                   {t.badge}
                 </span>
               )}
@@ -93,7 +93,7 @@ export function SettingsView() {
                   </div>
                 </div>
                 {t.badge !== undefined && (
-                  <span className="font-mono text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-gold text-espresso tabular-nums shrink-0">
+                  <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-gold text-espresso tabular-nums shrink-0">
                     {t.badge}
                   </span>
                 )}

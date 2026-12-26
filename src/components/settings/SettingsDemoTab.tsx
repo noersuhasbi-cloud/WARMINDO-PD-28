@@ -36,7 +36,7 @@ export function SettingsDemoTab() {
               <h2 className="text-base font-bold text-espresso">Mode Demo (Terisolasi Penuh)</h2>
             </div>
             <p className="text-xs text-espresso-muted leading-relaxed max-w-xl">
-              Saat ON, seluruh layar hanya menampilkan data berflag <span className="font-mono font-semibold">is_demo = true</span> dengan banner kuning di atas aplikasi. Saat OFF, aplikasi kembali ke pembukuan asli (<span className="font-mono font-semibold">is_demo = false</span>).
+              Saat ON, seluruh layar hanya menampilkan data berflag <span className="tabular-nums font-semibold">is_demo = true</span> dengan banner kuning di atas aplikasi. Saat OFF, aplikasi kembali ke pembukuan asli (<span className="tabular-nums font-semibold">is_demo = false</span>).
             </p>
           </div>
           <button
@@ -65,7 +65,7 @@ export function SettingsDemoTab() {
       <section className="rounded-2xl border border-hairline bg-white p-5 space-y-3.5">
         <h3 className="text-base font-bold text-espresso">Muat Data Demo Warkop PD 28</h3>
         <p className="text-xs text-espresso-muted leading-relaxed">
-          Mengisi paket simulasi lengkap bertanda <span className="font-mono">is_demo = true</span>: 15 menu khas Warkop PD 28 (Indomie Goreng/Rebus/Double, Telur 1/2 Matang, Bubur Kacang Hijau, Ketan Hitam, Roti Bakar, Kopi, Es Teh Manis, Es Jeruk, Es Soda Susu, Es Temu Lawak, Gorengan, Kerupuk, Nasi Putih), modifier standar, 1 shift aktif, 5 transaksi contoh (Tunai, QRIS, Kasbon), dan 2 pengeluaran operasional.
+          Mengisi paket simulasi lengkap bertanda <span className="font-medium">is_demo = true</span>: 15 menu khas Warkop PD 28 (Indomie Goreng/Rebus/Double, Telur 1/2 Matang, Bubur Kacang Hijau, Ketan Hitam, Roti Bakar, Kopi, Es Teh Manis, Es Jeruk, Es Soda Susu, Es Temu Lawak, Gorengan, Kerupuk, Nasi Putih), modifier standar, 1 shift aktif, 5 transaksi contoh (Tunai, QRIS, Kasbon), dan 2 pengeluaran operasional.
         </p>
         <button
           type="button"
@@ -85,7 +85,7 @@ export function SettingsDemoTab() {
           <h3 className="text-base font-bold text-crimson-deep">Hapus Semua Data Demo</h3>
         </div>
         <p className="text-xs text-espresso-muted leading-relaxed">
-          Menghapus seluruh menu, topping, shift, transaksi, dan pengeluaran yang berflag <span className="font-mono font-semibold">is_demo = true</span> dari database &amp; cache lokal. Data produksi (<span className="font-mono font-semibold">is_demo = false</span>) 100% aman dan tidak ikut terhapus.
+          Menghapus seluruh menu, topping, shift, transaksi, dan pengeluaran yang berflag <span className="tabular-nums font-semibold">is_demo = true</span> dari database &amp; cache lokal. Data produksi (<span className="tabular-nums font-semibold">is_demo = false</span>) 100% aman dan tidak ikut terhapus.
         </p>
         <button
           type="button"
@@ -125,11 +125,11 @@ export function SettingsDemoTab() {
               </div>
               <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
                 <p className="text-sm text-espresso leading-relaxed">
-                  Seluruh data uji coba (<span className="font-mono font-semibold">is_demo = true</span>) akan dihapus permanen. Data produksi Anda tetap aman.
+                  Seluruh data uji coba (<span className="tabular-nums font-semibold">is_demo = true</span>) akan dihapus permanen. Data produksi Anda tetap aman.
                 </p>
                 <div>
                   <label htmlFor="confirm-demo-del" className="block text-xs font-semibold text-espresso mb-1.5">
-                    Ketik <span className="font-mono font-bold text-crimson">HAPUS DEMO</span> untuk melanjutkan:
+                    Ketik <span className="tabular-nums font-bold text-crimson">HAPUS DEMO</span> untuk melanjutkan:
                   </label>
                   <input
                     id="confirm-demo-del"
@@ -138,7 +138,7 @@ export function SettingsDemoTab() {
                     value={confirmText}
                     onChange={(e) => setConfirmText(e.target.value)}
                     placeholder="HAPUS DEMO"
-                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold text-espresso focus:border-crimson"
+                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 tabular-nums text-sm font-bold text-espresso focus:border-crimson"
                   />
                 </div>
               </div>

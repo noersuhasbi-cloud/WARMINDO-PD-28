@@ -119,7 +119,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-hairline shrink-0">
             <div className="min-w-0">
               <h3 className="text-lg font-bold text-espresso leading-snug">{item.name}</h3>
-              <p className="text-xs text-espresso-muted mt-0.5 font-mono tabular-nums">
+              <p className="text-xs text-espresso-muted mt-0.5 tabular-nums">
                 Dasar {formatRp(item.sellPrice)} ·{' '}
                 {isMie
                   ? 'Pilih tingkat pedas & telur'
@@ -164,7 +164,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
                             }`}
                           >
                             <div className="text-sm font-semibold leading-tight">{opt.label}</div>
-                            <div className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                            <div className="text-xs tabular-nums text-espresso-muted mt-0.5">
                               {opt.priceDelta > 0 ? `+${formatRp(opt.priceDelta)}` : 'Gratis'}
                             </div>
                           </button>
@@ -192,7 +192,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
                             }`}
                           >
                             <div className="text-sm font-semibold leading-tight">{opt.label}</div>
-                            <div className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                            <div className="text-xs tabular-nums text-espresso-muted mt-0.5">
                               {opt.priceDelta > 0 ? `+${formatRp(opt.priceDelta)}` : 'Termasuk'}
                             </div>
                           </button>
@@ -226,7 +226,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
                         }`}
                       >
                         <div className="text-sm font-semibold leading-tight">{opt.label}</div>
-                        <div className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                        <div className="text-xs tabular-nums text-espresso-muted mt-0.5">
                           {opt.priceDelta > 0 ? `+${formatRp(opt.priceDelta)}` : 'Harga standar'}
                         </div>
                       </button>
@@ -257,7 +257,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
                       }`}
                     >
                       <div className="text-sm font-semibold leading-tight">{opt.label}</div>
-                      <div className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                      <div className="text-xs tabular-nums text-espresso-muted mt-0.5">
                         {opt.priceDelta > 0 ? `+${formatRp(opt.priceDelta)}` : 'Harga standar'}
                       </div>
                     </button>
@@ -298,7 +298,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="w-9 text-center font-mono font-bold tabular-nums text-sm">{qty}</span>
+              <span className="w-9 text-center font-bold tabular-nums text-sm">{qty}</span>
               <button
                 type="button"
                 onClick={() => setQty((q) => q + 1)}
@@ -315,7 +315,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
               className="flex-1 min-h-[46px] px-4 rounded-xl btn-warmindo active:scale-[0.99] text-white font-bold text-sm flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer shadow-sm"
             >
               <span className="whitespace-nowrap truncate">Tambah ke Keranjang</span>
-              <span className="font-mono tabular-nums text-gold shrink-0">{formatRp(totalPrice)}</span>
+              <span className="tabular-nums text-gold shrink-0">{formatRp(totalPrice)}</span>
             </button>
           </div>
         </div>

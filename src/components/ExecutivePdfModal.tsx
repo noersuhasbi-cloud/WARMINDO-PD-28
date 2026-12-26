@@ -276,7 +276,7 @@ export function ExecutivePdfModal({
                 )}
                 <span>
                   {previewAnalysis.txCount} transaksi · Omzet{' '}
-                  <span className="font-mono">{formatRp(previewAnalysis.omzetBersih)}</span>
+                  <span className="font-medium">{formatRp(previewAnalysis.omzetBersih)}</span>
                 </span>
               </div>
               <span
@@ -298,7 +298,7 @@ export function ExecutivePdfModal({
             )}
 
             <p className="text-[10.5px] text-espresso-muted truncate" title={filenamePreview}>
-              File: <span className="font-mono">{filenamePreview}</span>
+              File: <span className="font-medium">{filenamePreview}</span>
             </p>
           </div>
         </div>

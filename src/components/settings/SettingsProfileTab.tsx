@@ -63,7 +63,7 @@ export function SettingsProfileTab() {
               value={draft.operatingHours}
               onChange={(e) => setDraft({ ...draft, operatingHours: e.target.value })}
               placeholder="07:00 - 02:00 WIB"
-              className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-mono text-espresso focus:border-crimson"
+              className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
             />
           </div>
           <div className="sm:col-span-2">
@@ -89,7 +89,7 @@ export function SettingsProfileTab() {
               value={draft.phone}
               onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
               placeholder="0812-0000-0028"
-              className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-mono text-espresso focus:border-crimson"
+              className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
             />
           </div>
           <div>
@@ -132,7 +132,7 @@ export function SettingsProfileTab() {
                 onChange={(e) =>
                   setDraft({ ...draft, indoorTableCount: Number(e.target.value) || 1 })
                 }
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold tabular-nums text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-bold tabular-nums text-espresso focus:border-crimson"
               />
             </div>
             <div>
@@ -148,7 +148,7 @@ export function SettingsProfileTab() {
                 onChange={(e) =>
                   setDraft({ ...draft, outdoorTableCount: Math.max(0, Number(e.target.value) || 0) })
                 }
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold tabular-nums text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-bold tabular-nums text-espresso focus:border-crimson"
               />
             </div>
           </div>
@@ -191,7 +191,7 @@ export function SettingsProfileTab() {
                     defaultOpeningCash: Number(e.target.value.replace(/\D/g, '')) || 0,
                   })
                 }
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 font-mono text-sm font-bold tabular-nums text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-bold tabular-nums text-espresso focus:border-crimson"
               />
             </div>
           </div>
@@ -216,7 +216,7 @@ export function SettingsProfileTab() {
                   key={w}
                   type="button"
                   onClick={() => setDraft({ ...draft, paperWidth: w })}
-                  className={`min-h-[38px] px-5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                  className={`min-h-[38px] px-5 rounded-lg text-xs tabular-nums font-bold transition-all cursor-pointer ${
                     draft.paperWidth === w
                       ? 'bg-white text-crimson shadow-sm'
                       : 'text-espresso-muted hover:text-espresso'

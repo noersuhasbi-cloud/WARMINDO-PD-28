@@ -383,7 +383,7 @@ export function SettingsMenuTab() {
                 ) : (
                   <>
                     <div className="min-w-0 flex items-center gap-2.5">
-                      <span className="font-mono text-xs text-espresso-muted w-5 tabular-nums">
+                      <span className="text-xs text-espresso-muted w-5 tabular-nums">
                         {idx + 1}.
                       </span>
                       <span className="text-sm font-semibold text-espresso truncate">{cat}</span>
@@ -439,7 +439,7 @@ export function SettingsMenuTab() {
                   Tombol Cepat Checkout (Maks. 3 Menu)
                 </h2>
               </div>
-              <span className="font-mono text-xs text-espresso-muted tabular-nums">
+              <span className="text-xs text-espresso-muted tabular-nums">
                 {state.settings.quickCheckoutMenuIds.length}/3 dipilih
               </span>
             </div>
@@ -573,18 +573,18 @@ export function SettingsMenuTab() {
                                 {item.category}
                                 {item.modifierType !== 'none' ? ` · Topping ${item.modifierType}` : ''}
                               </p>
-                              <p className="text-[11px] font-mono text-espresso-muted mt-0.5 tabular-nums">
+                              <p className="text-[11px] text-espresso-muted mt-0.5 tabular-nums">
                                 HPP {formatRp(item.hpp)}
                               </p>
                             </div>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <p className="font-mono text-[14px] font-extrabold tabular-nums text-crimson whitespace-nowrap">
+                            <p className="text-[14px] font-extrabold tabular-nums text-crimson whitespace-nowrap">
                               {formatRp(item.sellPrice)}
                             </p>
                             <span
-                              className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                              className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap ${
                                 margin >= 0
                                   ? 'bg-emerald-brand/10 text-emerald-brand'
                                   : 'bg-crimson-soft text-crimson'
@@ -740,13 +740,13 @@ export function SettingsMenuTab() {
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-bold tabular-nums whitespace-nowrap">
                             {formatRp(item.sellPrice)}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-espresso-muted whitespace-nowrap">
+                          <td className="py-3 px-4 text-right tabular-nums text-espresso-muted whitespace-nowrap">
                             {formatRp(item.hpp)}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                          <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
                             <span className={margin >= 0 ? 'font-bold text-emerald-brand' : 'font-bold text-crimson'}>
                               {formatRp(margin)}
                             </span>
@@ -900,7 +900,7 @@ export function SettingsMenuTab() {
                 inputMode="numeric"
                 value={newModPrice}
                 onChange={(e) => setNewModPrice(e.target.value.replace(/\D/g, ''))}
-                className="w-full min-h-[42px] rounded-xl border border-hairline px-3 font-mono text-sm tabular-nums"
+                className="w-full min-h-[42px] rounded-xl border border-hairline px-3 text-sm tabular-nums"
               />
             </div>
             <div className={modGroup === 'mie' ? 'sm:col-span-2' : 'sm:col-span-3'}>
@@ -910,7 +910,7 @@ export function SettingsMenuTab() {
                 inputMode="numeric"
                 value={newModHpp}
                 onChange={(e) => setNewModHpp(e.target.value.replace(/\D/g, ''))}
-                className="w-full min-h-[42px] rounded-xl border border-hairline px-3 font-mono text-sm tabular-nums"
+                className="w-full min-h-[42px] rounded-xl border border-hairline px-3 text-sm tabular-nums"
               />
             </div>
             <div className="sm:col-span-2">
@@ -934,7 +934,7 @@ export function SettingsMenuTab() {
                 <div key={mod.id} className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-bold text-espresso truncate">{mod.label}</p>
-                    <p className="text-xs font-mono tabular-nums text-espresso-muted mt-0.5">
+                    <p className="text-xs tabular-nums text-espresso-muted mt-0.5">
                       +{formatRp(mod.priceDelta)} · HPP +{formatRp(mod.hppDelta)}
                     </p>
                   </div>
@@ -1002,7 +1002,7 @@ export function SettingsMenuTab() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-espresso">Foto / Gambar Menu (Opsional)</p>
                   {menuForm.imageSizeKb !== null && (
-                    <span className="font-mono text-[11px] text-emerald-brand font-semibold">
+                    <span className="tabular-nums text-[11px] text-emerald-brand font-semibold">
                       {menuForm.imageSizeKb} KB (kompres otomatis)
                     </span>
                   )}
@@ -1123,7 +1123,7 @@ export function SettingsMenuTab() {
                     onChange={(e) =>
                       setMenuForm({ ...menuForm, sellPrice: e.target.value.replace(/\D/g, '') })
                     }
-                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3 font-mono text-sm font-bold tabular-nums focus:border-crimson"
+                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3 text-sm font-bold tabular-nums focus:border-crimson"
                   />
                 </div>
                 <div>
@@ -1138,7 +1138,7 @@ export function SettingsMenuTab() {
                     onChange={(e) =>
                       setMenuForm({ ...menuForm, hpp: e.target.value.replace(/\D/g, '') })
                     }
-                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3 font-mono text-sm font-bold tabular-nums focus:border-crimson"
+                    className="w-full min-h-[44px] rounded-xl border border-hairline px-3 text-sm font-bold tabular-nums focus:border-crimson"
                   />
                 </div>
               </div>
@@ -1168,7 +1168,7 @@ export function SettingsMenuTab() {
                         onChange={(e) =>
                           applyHppCalc(e.target.value.replace(/\D/g, ''), menuForm.calcSpiceGas, menuForm.calcPackaging)
                         }
-                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 font-mono text-xs tabular-nums"
+                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 text-xs tabular-nums"
                       />
                     </div>
                     <div>
@@ -1181,7 +1181,7 @@ export function SettingsMenuTab() {
                         onChange={(e) =>
                           applyHppCalc(menuForm.calcMain, e.target.value.replace(/\D/g, ''), menuForm.calcPackaging)
                         }
-                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 font-mono text-xs tabular-nums"
+                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 text-xs tabular-nums"
                       />
                     </div>
                     <div>
@@ -1194,7 +1194,7 @@ export function SettingsMenuTab() {
                         onChange={(e) =>
                           applyHppCalc(menuForm.calcMain, menuForm.calcSpiceGas, e.target.value.replace(/\D/g, ''))
                         }
-                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 font-mono text-xs tabular-nums"
+                        className="w-full min-h-[38px] rounded-lg border border-hairline bg-white px-2 text-xs tabular-nums"
                       />
                     </div>
                   </div>
@@ -1204,7 +1204,7 @@ export function SettingsMenuTab() {
               <div className="rounded-xl bg-cream border border-hairline px-4 py-3 flex items-center justify-between text-xs">
                 <span className="text-espresso-muted font-medium">Margin Laba Kotor per Porsi</span>
                 <span
-                  className={`font-mono font-bold tabular-nums ${
+                  className={`font-bold tabular-nums ${
                     formMargin >= 0 ? 'text-emerald-brand' : 'text-crimson'
                   }`}
                 >

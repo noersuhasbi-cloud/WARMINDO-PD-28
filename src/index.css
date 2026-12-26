@@ -18,13 +18,28 @@
   --color-blue-brand: #1D4ED8;
   --color-amber-brand: #C98A0E;
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @layer base {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  table {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
+    font-feature-settings: "zero" 0;
+  }
+
   html {
-    font-family: var(--font-sans);
     background-color: #FFFDF9;
     color: #2B0C10;
     -webkit-tap-highlight-color: transparent;
@@ -38,8 +53,12 @@
     overflow-x: hidden;
   }
 
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+  .tabular-nums,
+  .num-odoo {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1, "zero" 0;
+    letter-spacing: -0.01em;
   }
 
   button,

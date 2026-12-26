@@ -116,12 +116,12 @@ export function SettingsSyncTab() {
                 value={apiUrl}
                 onChange={(e) => setApiUrl(e.target.value)}
                 placeholder="Kosongkan untuk server bawaan (atau https://...run.app)"
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-mono text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
               />
             </div>
             <div>
               <label htmlFor="cfg-key" className="block text-xs font-semibold text-espresso mb-1">
-                API Key (<span className="font-mono">x-api-key</span>)
+                API Key (<span className="font-medium">x-api-key</span>)
               </label>
               <input
                 id="cfg-key"
@@ -130,7 +130,7 @@ export function SettingsSyncTab() {
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Fallback otomatis ke VITE_POS_API_KEY"
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm font-mono text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
               />
             </div>
           </div>
@@ -190,7 +190,7 @@ export function SettingsSyncTab() {
               )}
               <span className="font-semibold truncate">{lastHealth.message}</span>
             </div>
-            <span className="font-mono font-bold tabular-nums shrink-0">
+            <span className="font-bold tabular-nums shrink-0">
               {lastHealth.latencyMs} ms
             </span>
           </div>
@@ -245,7 +245,7 @@ export function SettingsSyncTab() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-espresso break-words">{q.label}</p>
-                      <p className="text-[11px] font-mono text-espresso-muted mt-0.5 break-all">
+                      <p className="text-[11px] tabular-nums text-espresso-muted mt-0.5 break-all">
                         {q.action}
                         {q.isDemo && <span className="ml-1.5 text-amber-brand font-bold">(DEMO)</span>}
                       </p>
@@ -268,7 +268,7 @@ export function SettingsSyncTab() {
                   )}
 
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <div className="text-[11px] text-espresso-muted font-mono tabular-nums min-w-0">
+                    <div className="text-[11px] text-espresso-muted tabular-nums min-w-0">
                       <span>{q.amount > 0 ? formatRp(q.amount) : '-'}</span>
                       <span className="mx-1.5">·</span>
                       <span>{formatDateTime(q.createdAt)}</span>
@@ -312,7 +312,7 @@ export function SettingsSyncTab() {
                 <tbody className="divide-y divide-hairline">
                   {syncQueue.map((q) => (
                     <tr key={q.queueId} className="hover:bg-cream/40">
-                      <td className="py-3 px-4 font-mono font-semibold text-espresso whitespace-nowrap">
+                      <td className="py-3 px-4 tabular-nums font-semibold text-espresso whitespace-nowrap">
                         {q.action}
                         {q.isDemo && <span className="ml-1.5 text-amber-brand">(DEMO)</span>}
                       </td>
@@ -322,10 +322,10 @@ export function SettingsSyncTab() {
                           <p className="text-[11px] text-crimson mt-0.5">{q.errorMessage}</p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
                         {q.amount > 0 ? formatRp(q.amount) : '-'}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-espresso-muted whitespace-nowrap">
+                      <td className="py-3 px-4 tabular-nums text-espresso-muted whitespace-nowrap">
                         {formatDateTime(q.createdAt)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
