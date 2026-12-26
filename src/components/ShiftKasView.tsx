@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { EXPENSE_CATEGORIES } from '../data/seed';
 import { useWarkop } from '../store/useWarkopStore';
+import { BauhausPatternSvg } from './BauhausPattern';
 import type { ExpenseCategory, ShiftType, Transaction } from '../types';
 import { formatDateTime, formatRp } from '../utils/format';
 
@@ -139,20 +140,21 @@ export function ShiftKasView() {
   const unpaidCount = kasbonList.filter((t) => t.kasbonStatus !== 'paid').length;
 
   return (
-    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5 overflow-x-hidden">
+      <div className="relative overflow-hidden rounded-2xl border border-hairline bg-warmindo-banner/85 p-4 md:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <BauhausPatternSvg opacityClass="opacity-[0.18]" className="absolute inset-0 w-full h-full" />
+        <div className="relative z-10 min-w-0">
           <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
             Kas, Shift &amp; Kasbon
           </h1>
-          <p className="text-xs md:text-sm text-espresso-muted mt-0.5">
+          <p className="text-xs md:text-sm text-espresso/80 font-medium mt-0.5">
             {activeShift
               ? `Shift berjalan: ${activeShift.cashierName} · Piutang aktif ${formatRp(unpaidKasbonTotal)}`
               : `Tidak ada shift aktif · Piutang aktif ${formatRp(unpaidKasbonTotal)}`}
           </p>
         </div>
 
-        <div className="inline-flex p-1 bg-cream-dark rounded-xl self-start overflow-x-auto max-w-full">
+        <div className="relative z-10 inline-flex p-1 bg-white/85 backdrop-blur-xs border border-hairline rounded-xl self-start overflow-x-auto no-scrollbar max-w-full shadow-xs">
           {(
             [
               { k: 'shift', label: 'Shift Kasir', icon: Clock },
@@ -248,7 +250,7 @@ export function ShiftKasView() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="min-h-[46px] px-6 rounded-xl bg-crimson hover:bg-crimson-deep text-white text-sm font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                className="min-h-[46px] px-6 rounded-xl btn-warmindo text-white text-sm font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer shadow-sm"
               >
                 {isSubmitting ? 'Menyimpan...' : 'Mulai Shift Sekarang'}
               </button>
@@ -359,9 +361,59 @@ export function ShiftKasView() {
                 Belum ada riwayat shift yang ditutup.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-cream border-b border-hairline text-xs text-espresso-muted">
+              <>
+                {/* MOBILE (< 768px): Shift History Cards */}
+                <div className="md:hidden divide-y divide-hairline">
+                  {closedShifts.map((s) => {
+                    const summary = getShiftSummary(s);
+                    const diff = s.difference ?? 0;
+                    return (
+                      <div key={s.id} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-espresso truncate">
+                              {s.cashierName}
+                              {s.shiftType ? ` · Shift ${s.shiftType}` : ''}
+                            </p>
+                            <p className="text-[11px] text-espresso-muted font-mono tabular-nums mt-0.5">
+                              {formatDateTime(s.openedAt)} · {summary.transactionCount} trx
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-lg font-mono text-xs font-bold tabular-nums shrink-0 ${
+                              diff === 0
+                                ? 'bg-emerald-brand/10 text-emerald-brand'
+                                : diff > 0
+                                  ? 'bg-blue-brand/10 text-blue-brand'
+                                  : 'bg-crimson-soft text-crimson'
+                            }`}
+                          >
+                            {diff === 0 ? 'Pas' : diff > 0 ? `+${formatRp(diff)}` : formatRp(diff)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs bg-cream rounded-xl p-2.5 border border-hairline/70">
+                          <div>
+                            <p className="text-espresso-muted">Ekspektasi</p>
+                            <p className="font-mono font-semibold tabular-nums text-espresso">
+                              {formatRp(s.expectedClosingCash)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-espresso-muted">Aktual Fisik</p>
+                            <p className="font-mono font-bold tabular-nums text-espresso">
+                              {formatRp(s.actualClosingCash ?? 0)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* DESKTOP (>= 768px): Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-cream-dark/70 border-b border-hairline text-xs text-espresso-muted">
                     <tr>
                       <th className="py-2.5 px-4 font-semibold">Kasir · Waktu</th>
                       <th className="py-2.5 px-4 font-semibold text-right">Ekspektasi</th>
@@ -406,7 +458,8 @@ export function ShiftKasView() {
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -614,10 +667,71 @@ export function ShiftKasView() {
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-hairline bg-white overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-cream border-b border-hairline text-xs text-espresso-muted">
+            <>
+              {/* MOBILE (< 768px): Kasbon Cards */}
+              <div className="md:hidden space-y-2.5">
+                {kasbonList.map((tx) => {
+                  const remaining = Math.max(0, tx.total - tx.paidAmount);
+                  const isPaid = remaining === 0;
+                  return (
+                    <article key={tx.id} className="warm-card rounded-2xl p-3.5 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-sm text-espresso truncate">
+                            {tx.customerOrTable}
+                          </p>
+                          <p className="text-[11px] text-espresso-muted font-mono tabular-nums mt-0.5 truncate">
+                            {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-bold shrink-0 ${
+                            isPaid
+                              ? 'bg-emerald-brand/10 text-emerald-brand'
+                              : tx.kasbonStatus === 'partial'
+                                ? 'bg-blue-brand/10 text-blue-brand'
+                                : 'bg-gold-soft text-amber-brand'
+                          }`}
+                        >
+                          {isPaid ? 'Lunas' : tx.kasbonStatus === 'partial' ? 'Sebagian' : 'Belum Lunas'}
+                        </span>
+                      </div>
+
+                      <div className="pt-2 border-t border-hairline/80 flex items-center justify-between gap-2">
+                        <div className="text-xs">
+                          <p className="text-espresso-muted">
+                            Total {formatRp(tx.total)}
+                          </p>
+                          <p className={`font-mono font-extrabold tabular-nums ${isPaid ? 'text-emerald-brand' : 'text-crimson'}`}>
+                            Sisa {formatRp(remaining)}
+                          </p>
+                        </div>
+                        {!isPaid ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPayingKasbonTx(tx);
+                              setKasbonPayAmount(String(remaining));
+                              setKasbonPayMethod('tunai');
+                            }}
+                            className="min-h-[40px] px-4 rounded-xl btn-warmindo text-white text-xs font-bold whitespace-nowrap cursor-pointer shadow-xs"
+                          >
+                            Bayar
+                          </button>
+                        ) : (
+                          <span className="text-xs font-semibold text-espresso-muted">Selesai</span>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* DESKTOP (>= 768px): Table */}
+              <div className="hidden md:block warm-card rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-cream-dark/70 border-b border-hairline text-xs text-espresso-muted">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Pelanggan · Struk</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
@@ -688,8 +802,9 @@ export function ShiftKasView() {
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

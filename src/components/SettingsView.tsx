@@ -5,6 +5,7 @@ import { SettingsMenuTab } from './settings/SettingsMenuTab';
 import { SettingsDemoTab } from './settings/SettingsDemoTab';
 import { SettingsSyncTab } from './settings/SettingsSyncTab';
 import { useWarkop } from '../store/useWarkopStore';
+import { BauhausPatternSvg } from './BauhausPattern';
 
 type SettingsTabKey = 'profile' | 'menu' | 'demo' | 'sync';
 
@@ -26,14 +27,17 @@ export function SettingsView() {
   ];
 
   return (
-    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-7xl mx-auto space-y-5">
-      <div>
-        <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
-          Pengaturan
-        </h1>
-        <p className="text-xs md:text-sm text-espresso-muted mt-0.5">
-          Profil warung, manajemen menu &amp; HPP, isolasi data demo, serta sinkronisasi Cloud SQL offline-first
-        </p>
+    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-7xl mx-auto space-y-5 overflow-x-hidden">
+      <div className="relative overflow-hidden rounded-2xl border border-hairline bg-warmindo-banner/85 p-4 md:p-5 shadow-xs">
+        <BauhausPatternSvg opacityClass="opacity-[0.18]" className="absolute inset-0 w-full h-full" />
+        <div className="relative z-10">
+          <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
+            Pengaturan
+          </h1>
+          <p className="text-xs md:text-sm text-espresso/80 font-medium mt-0.5">
+            Profil warung, manajemen menu &amp; HPP, isolasi data demo, serta sinkronisasi Cloud SQL offline-first
+          </p>
+        </div>
       </div>
 
       {/* Mobile horizontal scrollable 4 tabs */}
@@ -48,7 +52,7 @@ export function SettingsView() {
               onClick={() => setActiveTab(t.key)}
               className={`min-h-[42px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 active
-                  ? 'bg-crimson border-crimson text-white'
+                  ? 'btn-warmindo border-crimson text-white shadow-xs'
                   : 'bg-white border-hairline text-espresso-muted hover:text-espresso'
               }`}
             >

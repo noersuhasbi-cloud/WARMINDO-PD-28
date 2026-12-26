@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-crimson: #B91C1C;
-  --color-crimson-deep: #881337;
-  --color-crimson-soft: #FEF2F2;
-  --color-gold: #F59E0B;
-  --color-gold-bright: #FBBF24;
-  --color-gold-soft: #FFFBEB;
-  --color-cream: #FFFBF2;
-  --color-cream-dark: #F7EFE0;
-  --color-espresso: #1F120D;
-  --color-espresso-muted: #6B574C;
-  --color-hairline: #E7DCCB;
+  /* Warkop PD 28 Warmindo — Warm White & Bauhaus Yellow-Maroon Palette */
+  --color-crimson: #C61D2C;
+  --color-crimson-deep: #89212A;
+  --color-burgundy: #6B1A22;
+  --color-crimson-soft: #FDF1F2;
+  --color-gold: #F6D463;
+  --color-gold-bright: #EFC24B;
+  --color-gold-soft: #FEF8E4;
+  --color-cream: #FFFDF9;
+  --color-cream-dark: #FAF3E3;
+  --color-espresso: #2B0C10;
+  --color-espresso-muted: #6E5254;
+  --color-hairline: #EFE2C6;
   --color-emerald-brand: #15803D;
   --color-blue-brand: #1D4ED8;
-  --color-amber-brand: #D97706;
+  --color-amber-brand: #C98A0E;
 
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -23,13 +25,16 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-cream);
-    color: var(--color-espresso);
+    background-color: #FFFDF9;
+    color: #2B0C10;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
   }
 
   body {
     margin: 0;
+    background-color: #FFFDF9;
+    color: #2B0C10;
     overflow-x: hidden;
   }
 
@@ -46,9 +51,32 @@
   }
 
   :focus-visible {
-    outline: 2px solid #B91C1C;
+    outline: 2px solid #C61D2C;
     outline-offset: 2px;
   }
+}
+
+/* Warmindo Brand Gradient Utilities */
+.btn-warmindo {
+  background-image: linear-gradient(135deg, #C61D2C 0%, #89212A 100%);
+  color: #FFFFFF;
+}
+.btn-warmindo:hover:not(:disabled) {
+  background-image: linear-gradient(135deg, #B51826 0%, #6B1A22 100%);
+}
+
+.bg-warmindo-banner {
+  background-image: linear-gradient(120deg, #FDF2C7 0%, #F9E18B 30%, #F5D2D5 78%, #ECC0C4 100%);
+}
+
+.bg-warmindo-sidebar {
+  background-image: linear-gradient(180deg, #89212A 0%, #6B1A22 65%, #2B0C10 100%);
+}
+
+.warm-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EFE2C6;
+  box-shadow: 0 2px 10px -4px rgba(43, 12, 16, 0.08);
 }
 
 /* Custom thin scrollbars for POS desktop panes */
@@ -60,11 +88,11 @@
   background: transparent;
 }
 .scrollbar-subtle::-webkit-scrollbar-thumb {
-  background: #D9CBB5;
+  background: #DFCFAF;
   border-radius: 9999px;
 }
 .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
-  background: #BBA78A;
+  background: #C6B18C;
 }
 
 /* Hide scrollbars on horizontal category strip */

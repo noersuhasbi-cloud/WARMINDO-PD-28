@@ -16,6 +16,7 @@ import { Download, FileSpreadsheet, FileBarChart2, TrendingUp, BarChart3, Loader
 import { useWarkop } from '../store/useWarkopStore';
 import type { ApiReportSummary } from '../services/cloudSqlApi';
 import { ExecutivePdfModal } from './ExecutivePdfModal';
+import { BauhausPatternSvg } from './BauhausPattern';
 import {
   exportCsv,
   formatDateShort,
@@ -235,46 +236,49 @@ export function KeuanganView() {
   ];
 
   return (
-    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-7xl mx-auto space-y-5">
+    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-7xl mx-auto space-y-5 overflow-x-hidden">
       {/* Header & Exports */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
-            Laporan Keuangan
-          </h1>
-          <p className="text-xs md:text-sm text-espresso-muted mt-0.5 flex items-center gap-2">
-            <span>
-              {metrics.txCount} transaksi · Rata-rata struk {formatRp(metrics.avgTicket)}
-            </span>
-            {loadingReport && <Loader2 className="w-3.5 h-3.5 animate-spin text-crimson" />}
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-2xl border border-hairline bg-warmindo-banner p-4 md:p-5 shadow-xs">
+        <BauhausPatternSvg opacityClass="opacity-[0.18]" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
+              Laporan Keuangan
+            </h1>
+            <p className="text-xs md:text-sm text-espresso-muted mt-0.5 flex items-center gap-2">
+              <span>
+                {metrics.txCount} transaksi · Rata-rata struk {formatRp(metrics.avgTicket)}
+              </span>
+              {loadingReport && <Loader2 className="w-3.5 h-3.5 animate-spin text-crimson" />}
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportTransactionsCsv}
-            className="min-h-[40px] px-3.5 rounded-xl border border-hairline bg-white hover:bg-cream-dark text-espresso text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>CSV Transaksi</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportSummaryCsv}
-            className="min-h-[40px] px-3.5 rounded-xl bg-crimson hover:bg-crimson-deep text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export Laba Rugi</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowExecutivePdf(true)}
-            className="min-h-[40px] px-3.5 rounded-xl bg-gold hover:bg-gold-bright text-espresso border border-crimson-deep/20 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm transition-all cursor-pointer"
-          >
-            <FileBarChart2 className="w-4 h-4 text-crimson-deep" />
-            <span>Export PDF Eksekutif</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportTransactionsCsv}
+              className="min-h-[40px] px-3.5 rounded-xl border border-hairline bg-white hover:bg-cream-dark text-espresso text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all"
+            >
+              <Download className="w-4 h-4" />
+              <span>CSV Transaksi</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportSummaryCsv}
+              className="btn-warmindo min-h-[40px] px-3.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export Laba Rugi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowExecutivePdf(true)}
+              className="min-h-[40px] px-3.5 rounded-xl bg-gold hover:bg-gold-bright text-espresso border border-crimson-deep/20 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm transition-all cursor-pointer"
+            >
+              <FileBarChart2 className="w-4 h-4 text-crimson-deep" />
+              <span>Export PDF Eksekutif</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -545,32 +549,60 @@ export function KeuanganView() {
               Belum ada menu terjual pada periode ini.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-cream border-b border-hairline text-espresso-muted">
-                  <tr>
-                    <th className="py-2.5 px-4 font-semibold">Menu</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Qty</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Omzet</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Laba Kotor</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {topMenu.map((item) => (
-                    <tr key={item.name}>
-                      <td className="py-2.5 px-4 font-semibold text-espresso">{item.name}</td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">{item.qty}</td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                        {formatRp(item.revenue)}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-emerald-brand">
+            <>
+              {/* Mobile Vertical Card List */}
+              <div className="md:hidden divide-y divide-hairline">
+                {topMenu.map((item, idx) => (
+                  <div key={item.name} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-lg bg-gold-soft border border-gold/50 text-espresso text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-espresso truncate">{item.name}</p>
+                        <p className="text-[11px] text-espresso-muted font-mono tabular-nums">
+                          {item.qty} terjual · Omzet {formatRp(item.revenue)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-[10px] text-espresso-muted font-medium">Laba Kotor</p>
+                      <p className="font-mono text-xs font-extrabold tabular-nums text-emerald-brand">
                         {formatRp(item.profit)}
-                      </td>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-cream border-b border-hairline text-espresso-muted">
+                    <tr>
+                      <th className="py-2.5 px-4 font-semibold">Menu</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Qty</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Omzet</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Laba Kotor</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {topMenu.map((item) => (
+                      <tr key={item.name}>
+                        <td className="py-2.5 px-4 font-semibold text-espresso">{item.name}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">{item.qty}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                          {formatRp(item.revenue)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold tabular-nums text-emerald-brand">
+                          {formatRp(item.profit)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
 

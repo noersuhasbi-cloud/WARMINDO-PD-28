@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   ImagePlus,
   Loader2,
+  Star,
 } from 'lucide-react';
 import { useWarkop } from '../../store/useWarkopStore';
 import type {
@@ -298,7 +299,7 @@ export function SettingsMenuTab() {
   const formPct = formSell > 0 ? Math.round((formMargin / formSell) * 100) : 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 min-w-0 overflow-x-hidden">
       {/* Sub-tabs */}
       <div className="inline-flex p-1 bg-cream-dark rounded-xl overflow-x-auto max-w-full">
         {(
@@ -481,54 +482,56 @@ export function SettingsMenuTab() {
           </section>
 
           {/* Menu toolbar */}
-          <div className="flex flex-col md:flex-row gap-2.5 md:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-col md:flex-row gap-2.5 md:items-center min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-espresso-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari menu untuk ubah harga atau HPP..."
-                className="w-full min-h-[44px] rounded-xl border border-hairline bg-white pl-10 pr-4 text-sm text-espresso focus:border-crimson"
+                className="w-full min-h-[44px] rounded-xl border border-hairline bg-white pl-10 pr-4 text-sm text-espresso focus:border-crimson shadow-xs"
               />
             </div>
-            <select
-              value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm text-espresso focus:border-crimson"
-            >
-              <option value="Semua">Semua Kategori</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setShowImportModal(true)}
-                className="flex-1 md:flex-none min-h-[44px] px-4 rounded-xl border border-crimson/35 bg-white hover:bg-crimson-soft disabled:opacity-50 text-crimson text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:flex gap-2 md:items-center min-w-0">
+              <select
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                className="w-full md:w-auto min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm text-espresso focus:border-crimson shadow-xs"
               >
-                <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                <span>Impor Excel</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={openNewMenu}
-                className="flex-1 md:flex-none min-h-[44px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>Tambah Menu</span>
-              </button>
+                <option value="Semua">Semua Kategori</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 md:flex gap-2">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowImportModal(true)}
+                  className="min-h-[44px] px-3.5 rounded-xl border border-crimson/35 bg-white hover:bg-crimson-soft disabled:opacity-50 text-crimson text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>Impor Excel</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={openNewMenu}
+                  className="min-h-[44px] px-3.5 rounded-xl btn-warmindo disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shadow-sm"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>Tambah Menu</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-hairline bg-white overflow-hidden">
+          <div className="min-w-0">
             {filteredMenu.length === 0 ? (
-              <div className="py-12 px-6 text-center">
+              <div className="warm-card rounded-2xl py-12 px-6 text-center">
                 <UtensilsCrossed className="w-8 h-8 text-espresso-muted mx-auto mb-2.5" />
                 <p className="text-base font-bold text-espresso">Belum ada data menu</p>
                 <p className="text-sm text-espresso-muted mt-1">
@@ -536,9 +539,170 @@ export function SettingsMenuTab() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-cream border-b border-hairline text-xs text-espresso-muted">
+              <>
+                {/* MOBILE (< 768px): Vertical Card List — 0% Horizontal Scroll */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredMenu.map((item) => {
+                    const margin = item.sellPrice - item.hpp;
+                    const pct = item.sellPrice > 0 ? Math.round((margin / item.sellPrice) * 100) : 0;
+                    const confirming = confirmDeleteMenuId === item.id;
+                    return (
+                      <article
+                        key={item.id}
+                        className={`warm-card rounded-2xl p-3.5 space-y-3 transition-all ${
+                          !item.isAvailable ? 'opacity-75 bg-cream-dark/40' : 'bg-white'
+                        }`}
+                      >
+                        {/* Top half: thumbnail + name/category left, price/margin right */}
+                        <div className="flex items-start justify-between gap-2.5 min-w-0">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditMenu(item)}
+                              aria-label={`Ubah foto atau detail ${item.name}`}
+                              className="w-12 h-12 rounded-xl overflow-hidden border border-hairline bg-cream-dark shrink-0 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                            >
+                              {item.imageUrl ? (
+                                <img
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <UtensilsCrossed className="w-5 h-5 text-crimson/70" />
+                              )}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[14px] font-bold text-espresso leading-snug break-words">
+                                {item.name}
+                              </p>
+                              <p className="text-[11.5px] text-espresso-muted mt-0.5 truncate">
+                                {item.category}
+                                {item.modifierType !== 'none' ? ` · Topping ${item.modifierType}` : ''}
+                              </p>
+                              <p className="text-[11px] font-mono text-espresso-muted mt-0.5 tabular-nums">
+                                HPP {formatRp(item.hpp)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <p className="font-mono text-[14px] font-extrabold tabular-nums text-crimson whitespace-nowrap">
+                              {formatRp(item.sellPrice)}
+                            </p>
+                            <span
+                              className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                                margin >= 0
+                                  ? 'bg-emerald-brand/10 text-emerald-brand'
+                                  : 'bg-crimson-soft text-crimson'
+                              }`}
+                            >
+                              Margin {pct}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Bottom half: 1-tap toggles left, 40x40px Edit/Hapus right */}
+                        <div className="pt-2.5 border-t border-hairline/80 flex items-center justify-between gap-2">
+                          {confirming ? (
+                            <div className="w-full flex items-center justify-between gap-2 rounded-xl bg-crimson-soft border border-crimson/25 px-3 py-2">
+                              <span className="text-xs font-bold text-crimson-deep">
+                                Hapus menu ini?
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMenuId(null)}
+                                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-hairline bg-white text-espresso cursor-pointer"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => {
+                                    void (async () => {
+                                      await deleteMenuItem(item.id);
+                                      setConfirmDeleteMenuId(null);
+                                    })();
+                                  }}
+                                  className="min-h-[36px] px-3 rounded-lg text-xs font-bold btn-warmindo cursor-pointer"
+                                >
+                                  Ya, Hapus
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => void toggleMenuAvailability(item.id)}
+                                  className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
+                                    item.isAvailable
+                                      ? 'border-emerald-brand/35 bg-emerald-brand/10 text-emerald-brand'
+                                      : 'border-hairline bg-cream-dark text-espresso-muted'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-2 h-2 rounded-full ${
+                                      item.isAvailable ? 'bg-emerald-brand' : 'bg-espresso-muted/50'
+                                    }`}
+                                  />
+                                  <span>{item.isAvailable ? 'Tersedia' : 'Habis'}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => void toggleMenuFavorite(item.id)}
+                                  className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
+                                    item.isBestSeller
+                                      ? 'border-gold-bright bg-gold text-espresso shadow-xs'
+                                      : 'border-hairline bg-white text-espresso-muted'
+                                  }`}
+                                >
+                                  <Star
+                                    className={`w-3.5 h-3.5 ${
+                                      item.isBestSeller ? 'fill-espresso text-espresso' : ''
+                                    }`}
+                                  />
+                                  <span>Fav</span>
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditMenu(item)}
+                                  aria-label={`Edit ${item.name}`}
+                                  className="w-10 h-10 rounded-xl border border-hairline bg-cream inline-flex items-center justify-center text-espresso hover:border-crimson hover:text-crimson active:scale-95 transition-all cursor-pointer"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMenuId(item.id)}
+                                  aria-label={`Hapus ${item.name}`}
+                                  className="w-10 h-10 rounded-xl border border-hairline bg-white inline-flex items-center justify-center text-espresso-muted hover:border-crimson/40 hover:bg-crimson-soft hover:text-crimson active:scale-95 transition-all cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* DESKTOP (>= 768px): Structured Table */}
+                <div className="hidden md:block warm-card rounded-2xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-cream-dark/70 border-b border-hairline text-xs text-espresso-muted">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Menu · Kategori</th>
                       <th className="py-3 px-4 font-semibold text-right">Harga Jual</th>
@@ -671,7 +835,9 @@ export function SettingsMenuTab() {
                     })}
                   </tbody>
                 </table>
-              </div>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -819,16 +985,18 @@ export function SettingsMenuTab() {
           <form
             onSubmit={(e) => void handleSaveMenu(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+            className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-hairline animate-sheet-up"
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-hairline">
-              <h3 className="text-lg font-bold text-espresso">
+            <div className="md:hidden w-10 h-1.5 rounded-full bg-hairline mx-auto mt-2.5 shrink-0" />
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-hairline bg-warmindo-banner/40">
+              <h3 className="text-base md:text-lg font-extrabold text-espresso">
                 {menuForm.id ? 'Edit Menu & HPP' : 'Tambah Menu Baru'}
               </h3>
               <button
                 type="button"
                 onClick={() => setMenuForm(null)}
-                className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+                aria-label="Tutup form"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-espresso-muted hover:bg-white/70 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1072,19 +1240,19 @@ export function SettingsMenuTab() {
               </div>
             </div>
 
-            <div className="px-5 py-4 border-t border-hairline bg-cream/60 flex gap-2.5">
+            <div className="px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-hairline bg-cream flex gap-2.5">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setMenuForm(null)}
-                className="min-h-[46px] px-4 rounded-xl border border-hairline bg-white text-sm font-semibold cursor-pointer"
+                className="min-h-[46px] px-4 rounded-xl border border-hairline bg-white text-sm font-semibold text-espresso cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 min-h-[46px] rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-50 text-white text-sm font-bold cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-xl btn-warmindo disabled:opacity-50 text-white text-sm font-bold shadow-sm cursor-pointer"
               >
                 {isSubmitting ? 'Menyimpan...' : 'Simpan Menu'}
               </button>

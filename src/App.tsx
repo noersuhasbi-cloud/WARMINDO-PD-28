@@ -18,6 +18,7 @@ import { KeuanganView } from './components/KeuanganView';
 import { SettingsView } from './components/SettingsView';
 import { ShiftKasView } from './components/ShiftKasView';
 import { ToastHost } from './components/ToastHost';
+import { BauhausBackdrop, BauhausPatternSvg } from './components/BauhausPattern';
 import { useWarkop, WarkopProvider } from './store/useWarkopStore';
 import type { OpenBill, OrderItem, OrderType, TabKey } from './types';
 
@@ -70,26 +71,32 @@ function WarkopShell() {
   ];
 
   return (
-    <div className="min-h-screen bg-cream text-espresso flex flex-col md:flex-row">
+    <div className="relative min-h-screen overflow-x-hidden bg-cream text-espresso flex flex-col md:flex-row">
+      <BauhausBackdrop />
+
       {/* Desktop / Tablet Left Sidebar */}
-      <aside className="hidden md:flex md:w-56 lg:w-60 shrink-0 flex-col bg-crimson-deep text-white sticky top-0 h-screen select-none">
-        <div className="px-5 pt-6 pb-5 border-b border-white/15">
+      <aside className="hidden md:flex md:w-56 lg:w-60 shrink-0 flex-col bg-warmindo-sidebar text-white sticky top-0 h-screen select-none relative overflow-hidden z-20 shadow-lg">
+        <BauhausPatternSvg
+          opacityClass="opacity-[0.16]"
+          className="absolute inset-0 w-full h-full"
+        />
+        <div className="relative z-10 px-5 pt-6 pb-5 border-b border-white/15">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gold text-espresso font-extrabold text-sm flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gold text-espresso font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm">
               28
             </div>
             <div className="min-w-0">
               <p className="text-sm font-extrabold tracking-tight leading-tight truncate">
                 WARKOP PD 28
               </p>
-              <p className="text-[11px] text-gold-bright font-semibold tracking-wide truncate">
+              <p className="text-[11px] text-gold font-semibold tracking-wide truncate">
                 WARMINDO POS
               </p>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="relative z-10 flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -100,12 +107,12 @@ function WarkopShell() {
                 onClick={() => setTab(item.key)}
                 className={`w-full min-h-[44px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-crimson text-white shadow-sm'
-                    : 'text-white/75 hover:bg-white/10 hover:text-white'
+                    ? 'btn-warmindo text-white shadow-md ring-1 ring-gold/40'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-gold-bright' : ''}`} />
+                  <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-gold' : ''}`} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
@@ -118,13 +125,13 @@ function WarkopShell() {
           })}
         </nav>
 
-        <div className="px-4 py-4 border-t border-white/15">
+        <div className="relative z-10 px-4 py-4 border-t border-white/15">
           <button
             type="button"
             onClick={() => setTab('shift')}
             className="w-full text-left rounded-xl bg-white/10 hover:bg-white/15 px-3 py-2.5 transition-colors cursor-pointer"
           >
-            <p className="text-[11px] text-white/70">Status Shift</p>
+            <p className="text-[11px] text-white/75">Status Shift</p>
             <p className="text-xs font-bold text-white truncate mt-0.5">
               {activeShift ? activeShift.cashierName : 'Belum dibuka'}
             </p>
@@ -133,7 +140,7 @@ function WarkopShell() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 flex flex-col">
+      <main className="relative z-10 flex-1 min-w-0 overflow-x-hidden flex flex-col">
         {isDemoMode && (
           <div
             role="status"
@@ -190,7 +197,7 @@ function WarkopShell() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi utama"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-hairline grid grid-cols-5 h-16 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-hairline shadow-[0_-4px_16px_-6px_rgba(43,12,16,0.1)] grid grid-cols-5 h-16 pb-[env(safe-area-inset-bottom)]"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -204,10 +211,16 @@ function WarkopShell() {
                 active ? 'text-crimson' : 'text-espresso-muted hover:text-espresso'
               }`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full bg-crimson"
+                />
+              )}
               <div className="relative">
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
                 {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-gold text-espresso font-mono text-[9px] font-extrabold tabular-nums flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-gold text-espresso font-mono text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
                     {item.badge}
                   </span>
                 )}

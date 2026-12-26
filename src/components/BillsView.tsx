@@ -11,6 +11,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useWarkop } from '../store/useWarkopStore';
+import { BauhausPatternSvg } from './BauhausPattern';
 import type { OpenBill, PaymentMethod, Transaction } from '../types';
 import {
   calcCartTotals,
@@ -87,18 +88,19 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
   };
 
   return (
-    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+    <div className="min-h-screen px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5 overflow-x-hidden">
+      <div className="relative overflow-hidden rounded-2xl border border-hairline bg-warmindo-banner/85 p-4 md:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <BauhausPatternSvg opacityClass="opacity-[0.18]" className="absolute inset-0 w-full h-full" />
+        <div className="relative z-10 min-w-0">
           <h1 className="text-xl md:text-2xl font-extrabold text-espresso tracking-tight">
             Bill Aktif &amp; Riwayat
           </h1>
-          <p className="text-xs md:text-sm text-espresso-muted mt-0.5">
+          <p className="text-xs md:text-sm text-espresso/80 font-medium mt-0.5">
             {state.openBills.length} open bill berjalan · {state.transactions.length} transaksi tercatat
           </p>
         </div>
 
-        <div className="inline-flex p-1 bg-cream-dark rounded-xl self-start">
+        <div className="relative z-10 inline-flex p-1 bg-white/85 backdrop-blur-xs border border-hairline rounded-xl self-start shadow-xs">
           <button
             type="button"
             onClick={() => setSubTab('open')}
@@ -264,7 +266,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                       <button
                         type="button"
                         onClick={() => setPayingBill(bill)}
-                        className="min-h-[42px] px-2 rounded-xl bg-crimson hover:bg-crimson-deep text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="min-h-[42px] px-2 rounded-xl btn-warmindo text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>Bayar</span>
@@ -330,10 +332,111 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-hairline bg-white overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-cream border-b border-hairline text-xs text-espresso-muted">
+            <>
+              {/* MOBILE (< 768px): Vertical Transaction Cards */}
+              <div className="md:hidden space-y-2.5">
+                {filteredHistory.map((tx) => {
+                  const methodColor =
+                    tx.paymentMethod === 'tunai'
+                      ? 'bg-emerald-brand/10 text-emerald-brand border-emerald-brand/25'
+                      : tx.paymentMethod === 'qris'
+                        ? 'bg-blue-brand/10 text-blue-brand border-blue-brand/25'
+                        : 'bg-gold-soft text-amber-brand border-gold-bright/50';
+                  const statusLabel =
+                    tx.paymentMethod === 'kasbon'
+                      ? tx.kasbonStatus === 'paid'
+                        ? 'Kasbon Lunas'
+                        : tx.kasbonStatus === 'partial'
+                          ? 'Cicilan'
+                          : 'Belum Lunas'
+                      : 'Lunas';
+                  const confirming = confirmVoidTxId === tx.id;
+                  return (
+                    <article key={tx.id} className="warm-card rounded-2xl p-3.5 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-sm text-espresso truncate">
+                            {tx.customerOrTable}
+                          </p>
+                          <p className="font-mono text-[11px] text-espresso-muted tabular-nums mt-0.5 truncate">
+                            {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-extrabold tabular-nums text-crimson shrink-0 whitespace-nowrap">
+                          {formatRp(tx.total)}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-hairline/80 flex items-center justify-between gap-2">
+                        {confirming ? (
+                          <div className="w-full flex items-center justify-between gap-2 rounded-xl bg-crimson-soft border border-crimson/25 px-3 py-1.5">
+                            <span className="text-xs font-bold text-crimson-deep">Hapus transaksi?</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmVoidTxId(null)}
+                                className="min-h-[34px] px-2.5 rounded-lg text-xs font-semibold border border-hairline bg-white cursor-pointer"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  void (async () => {
+                                    await voidTransaction(tx.id);
+                                    setConfirmVoidTxId(null);
+                                  })();
+                                }}
+                                className="min-h-[34px] px-2.5 rounded-lg text-xs font-bold btn-warmindo cursor-pointer"
+                              >
+                                {isSubmitting ? '...' : 'Hapus'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span
+                                className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold ${methodColor}`}
+                              >
+                                {tx.paymentMethod.toUpperCase()} · {statusLabel}
+                              </span>
+                              <span className="text-[11px] text-espresso-muted">
+                                {tx.items.reduce((s, i) => s + i.qty, 0)} item
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTx(tx)}
+                                aria-label="Lihat / Cetak Struk"
+                                className="w-10 h-10 rounded-xl border border-hairline bg-cream inline-flex items-center justify-center text-espresso hover:text-crimson cursor-pointer"
+                              >
+                                <Printer className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmVoidTxId(tx.id)}
+                                aria-label="Hapus Transaksi"
+                                className="w-10 h-10 rounded-xl border border-hairline bg-white inline-flex items-center justify-center text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* DESKTOP (>= 768px): Table */}
+              <div className="hidden md:block warm-card rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-cream-dark/70 border-b border-hairline text-xs text-espresso-muted">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Struk · Waktu</th>
                       <th className="py-3 px-4 font-semibold">Pelanggan</th>
@@ -436,8 +539,9 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

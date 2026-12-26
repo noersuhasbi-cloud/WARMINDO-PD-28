@@ -304,7 +304,7 @@ export function CartPanel({
             type="button"
             disabled={items.length === 0 || isSubmitting}
             onClick={onOpenCheckout}
-            className="col-span-3 min-h-[46px] px-3 rounded-xl bg-crimson hover:bg-crimson-deep active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all duration-150 whitespace-nowrap cursor-pointer"
+            className="col-span-3 min-h-[46px] px-3 rounded-xl btn-warmindo active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all duration-150 whitespace-nowrap cursor-pointer"
           >
             <CreditCard className="w-4 h-4 shrink-0" />
             <span>Bayar Sekarang</span>

@@ -86,7 +86,7 @@ export function SettingsSyncTab() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0 overflow-x-hidden">
       {/* Cloud SQL Connection Form */}
       <section className="rounded-2xl border border-hairline bg-white p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-hairline">
@@ -146,7 +146,7 @@ export function SettingsSyncTab() {
               type="button"
               disabled={testing}
               onClick={() => void handleTest()}
-              className="min-h-[42px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="btn-warmindo min-h-[42px] px-4 rounded-xl disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Database className="w-3.5 h-3.5" />
               <span>{testing ? 'Menguji...' : 'Test Koneksi Cloud SQL'}</span>
@@ -224,7 +224,7 @@ export function SettingsSyncTab() {
               type="button"
               disabled={isSyncing}
               onClick={() => void syncNow()}
-              className="min-h-[40px] px-4 rounded-xl bg-crimson hover:bg-crimson-deep disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="btn-warmindo min-h-[40px] px-4 rounded-xl disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
@@ -237,71 +237,132 @@ export function SettingsSyncTab() {
             Semua perubahan sudah tersinkronisasi · Antrean offline kosong.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-cream border-b border-hairline text-espresso-muted">
-                <tr>
-                  <th className="py-2.5 px-4 font-semibold">Jenis Aksi</th>
-                  <th className="py-2.5 px-4 font-semibold">Label / Meja</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">Nominal</th>
-                  <th className="py-2.5 px-4 font-semibold">Waktu WIB</th>
-                  <th className="py-2.5 px-4 font-semibold">Status</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {syncQueue.map((q) => (
-                  <tr key={q.queueId} className="hover:bg-cream/40">
-                    <td className="py-3 px-4 font-mono font-semibold text-espresso whitespace-nowrap">
-                      {q.action}
-                      {q.isDemo && <span className="ml-1.5 text-amber-brand">(DEMO)</span>}
-                    </td>
-                    <td className="py-3 px-4 text-espresso">
-                      <p className="font-semibold">{q.label}</p>
-                      {q.errorMessage && (
-                        <p className="text-[11px] text-crimson mt-0.5">{q.errorMessage}</p>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                      {q.amount > 0 ? formatRp(q.amount) : '-'}
-                    </td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-espresso-muted whitespace-nowrap">
-                      {formatDateTime(q.createdAt)}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span
-                        className={`font-semibold ${
-                          q.status === 'failed' ? 'text-crimson' : 'text-amber-brand'
-                        }`}
+          <>
+            {/* Mobile Vertical Card List */}
+            <div className="md:hidden divide-y divide-hairline">
+              {syncQueue.map((q) => (
+                <div key={q.queueId} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-espresso break-words">{q.label}</p>
+                      <p className="text-[11px] font-mono text-espresso-muted mt-0.5 break-all">
+                        {q.action}
+                        {q.isDemo && <span className="ml-1.5 text-amber-brand font-bold">(DEMO)</span>}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        q.status === 'failed'
+                          ? 'bg-crimson-soft text-crimson'
+                          : 'bg-gold-soft text-amber-brand'
+                      }`}
+                    >
+                      {q.status === 'failed' ? 'Gagal' : 'Pending'}
+                    </span>
+                  </div>
+
+                  {q.errorMessage && (
+                    <p className="text-[11px] text-crimson bg-crimson-soft/60 rounded-lg px-2.5 py-1.5 break-words">
+                      {q.errorMessage}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="text-[11px] text-espresso-muted font-mono tabular-nums min-w-0">
+                      <span>{q.amount > 0 ? formatRp(q.amount) : '-'}</span>
+                      <span className="mx-1.5">·</span>
+                      <span>{formatDateTime(q.createdAt)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isSyncing}
+                        onClick={() => void retryQueueItem(q.queueId)}
+                        className="min-h-[40px] px-3 rounded-xl border border-hairline bg-white text-espresso text-xs font-semibold hover:bg-cream cursor-pointer"
                       >
-                        {q.status === 'failed' ? 'Gagal' : 'Pending'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={isSyncing}
-                          onClick={() => void retryQueueItem(q.queueId)}
-                          className="px-2.5 py-1 rounded-lg border border-hairline bg-white text-espresso font-semibold hover:bg-cream cursor-pointer"
-                        >
-                          Retry
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeQueueItem(q.queueId)}
-                          aria-label="Hapus dari antrean"
-                          className="p-1.5 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeQueueItem(q.queueId)}
+                        aria-label="Hapus dari antrean"
+                        className="w-10 h-10 rounded-xl flex items-center justify-center text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-cream border-b border-hairline text-espresso-muted">
+                  <tr>
+                    <th className="py-2.5 px-4 font-semibold">Jenis Aksi</th>
+                    <th className="py-2.5 px-4 font-semibold">Label / Meja</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Nominal</th>
+                    <th className="py-2.5 px-4 font-semibold">Waktu WIB</th>
+                    <th className="py-2.5 px-4 font-semibold">Status</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {syncQueue.map((q) => (
+                    <tr key={q.queueId} className="hover:bg-cream/40">
+                      <td className="py-3 px-4 font-mono font-semibold text-espresso whitespace-nowrap">
+                        {q.action}
+                        {q.isDemo && <span className="ml-1.5 text-amber-brand">(DEMO)</span>}
+                      </td>
+                      <td className="py-3 px-4 text-espresso">
+                        <p className="font-semibold">{q.label}</p>
+                        {q.errorMessage && (
+                          <p className="text-[11px] text-crimson mt-0.5">{q.errorMessage}</p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                        {q.amount > 0 ? formatRp(q.amount) : '-'}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-espresso-muted whitespace-nowrap">
+                        {formatDateTime(q.createdAt)}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span
+                          className={`font-semibold ${
+                            q.status === 'failed' ? 'text-crimson' : 'text-amber-brand'
+                          }`}
+                        >
+                          {q.status === 'failed' ? 'Gagal' : 'Pending'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isSyncing}
+                            onClick={() => void retryQueueItem(q.queueId)}
+                            className="px-2.5 py-1 rounded-lg border border-hairline bg-white text-espresso font-semibold hover:bg-cream cursor-pointer"
+                          >
+                            Retry
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeQueueItem(q.queueId)}
+                            aria-label="Hapus dari antrean"
+                            className="p-1.5 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
