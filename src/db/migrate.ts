@@ -1,15 +1,46 @@
+import { Pool } from 'pg';
 import { createPool } from './index.ts';
 
 /**
  * Non-destructive, idempotent auto-migration executed on server boot.
- * Ensures all tables, columns, constraints, and indexes exist without manual SQL.
+ * Uses SQL_ADMIN_USER/SQL_ADMIN_PASSWORD if provided; otherwise falls back to
+ * the runtime pool and skips gracefully when the DB user lacks DDL privileges.
  */
 export async function autoMigrateDatabase(): Promise<void> {
-  const pool = createPool();
+  const hasAdminCreds = Boolean(
+    process.env['SQL_ADMIN_USER'] && process.env['SQL_ADMIN_PASSWORD']
+  );
+  const ownedPool = hasAdminCreds
+    ? new Pool({
+        host: process.env['SQL_HOST'],
+        user: process.env['SQL_ADMIN_USER'],
+        password: process.env['SQL_ADMIN_PASSWORD'],
+        database: process.env['SQL_DB_NAME'],
+        max: 2,
+        connectionTimeoutMillis: 15000,
+      })
+    : null;
+  const pool = ownedPool ?? createPool();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+    // PostgreSQL 13+ includes gen_random_uuid() natively without pgcrypto.
+    // Use a savepoint so missing CREATE EXTENSION privilege never aborts migration.
+    await client.query('SAVEPOINT sp_uuid_check');
+    try {
+      await client.query('SELECT gen_random_uuid();');
+      await client.query('RELEASE SAVEPOINT sp_uuid_check');
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT sp_uuid_check');
+      try {
+        await client.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+        await client.query('RELEASE SAVEPOINT sp_uuid_check');
+      } catch (extErr) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_uuid_check');
+        await client.query('RELEASE SAVEPOINT sp_uuid_check');
+        console.warn('[AutoMigrate] Skipping pgcrypto extension (permission or unavailable):', extErr instanceof Error ? extErr.message : extErr);
+      }
+    }
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS users (
@@ -214,9 +245,19 @@ export async function autoMigrateDatabase(): Promise<void> {
     console.log('[AutoMigrate] Cloud SQL schema verified & up to date.');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    const pgCode = (err as { code?: string } | null)?.code;
+    if (pgCode === '42501') {
+      console.log(
+        '[AutoMigrate] Skipped DDL (runtime DB user lacks schema privileges; manage schema via drizzle-kit push).'
+      );
+      return;
+    }
     console.error('[AutoMigrate] Failed:', err);
     throw err;
   } finally {
     client.release();
+    if (ownedPool) {
+      await ownedPool.end().catch(() => {});
+    }
   }
 }

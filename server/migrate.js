@@ -10,7 +10,23 @@ export async function autoMigrateDatabase() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+    // PostgreSQL 13+ includes gen_random_uuid() natively without pgcrypto.
+    // Use a savepoint so missing CREATE EXTENSION privilege never aborts migration.
+    await client.query('SAVEPOINT sp_uuid_check');
+    try {
+      await client.query('SELECT gen_random_uuid();');
+      await client.query('RELEASE SAVEPOINT sp_uuid_check');
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT sp_uuid_check');
+      try {
+        await client.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+        await client.query('RELEASE SAVEPOINT sp_uuid_check');
+      } catch (extErr) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_uuid_check');
+        await client.query('RELEASE SAVEPOINT sp_uuid_check');
+        console.warn('[AutoMigrate] Skipping pgcrypto extension:', extErr?.message || extErr);
+      }
+    }
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS app_settings (
@@ -164,6 +180,10 @@ export async function autoMigrateDatabase() {
     console.log('[AutoMigrate] All Cloud SQL tables & indexes verified.');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '42501') {
+      console.log('[AutoMigrate] Skipped DDL (DB user lacks schema privileges).');
+      return;
+    }
     console.error('[AutoMigrate] Failed:', err);
     throw err;
   } finally {
