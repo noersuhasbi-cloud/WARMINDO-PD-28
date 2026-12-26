@@ -196,7 +196,7 @@ async function dispatchQueueItem(item: OfflineQueueItem): Promise<void> {
       await apiClient.createExpense(p as Parameters<typeof apiClient.createExpense>[0]);
       break;
     case 'DELETE_EXPENSE':
-      await apiClient.deleteExpense(item.entityId);
+      // Immutable ledger: ignore any legacy queued expense deletions safely
       break;
     case 'KASBON_PAYMENT':
       await apiClient.createKasbonPayment(p as Parameters<typeof apiClient.createKasbonPayment>[0]);

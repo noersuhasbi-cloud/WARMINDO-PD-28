@@ -63,7 +63,8 @@ export function CheckoutModal({
       return;
     }
     if (method === 'kasbon' && !customerName.trim()) {
-      setError('Isi nama pelanggan untuk mencatat kasbon.');
+      setError('Wajib isi nama pelanggan untuk mencatat kasbon');
+      document.getElementById('kasbon-name')?.focus();
       return;
     }
     onConfirm({
@@ -321,12 +322,19 @@ export function CheckoutModal({
                     setError('');
                   }}
                   placeholder="Contoh: Bang Rudi / Kos Belakang"
-                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm text-espresso focus:border-crimson"
+                  className={`w-full min-h-[44px] rounded-xl border bg-white px-3.5 text-sm text-espresso focus:border-amber-brand ${
+                    !customerName.trim() ? 'border-crimson/60' : 'border-hairline'
+                  }`}
                 />
+                {!customerName.trim() && (
+                  <p className="text-xs font-semibold text-crimson mt-1">
+                    Wajib isi nama pelanggan untuk mencatat kasbon
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="kasbon-phone" className="block text-sm font-semibold text-espresso mb-1">
-                  No. HP / WA (Opsional)
+                  No. WA (Opsional)
                 </label>
                 <input
                   id="kasbon-phone"
@@ -334,7 +342,7 @@ export function CheckoutModal({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="08xx-xxxx-xxxx"
-                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm font-mono text-espresso focus:border-crimson"
+                  className="w-full min-h-[44px] rounded-xl border border-hairline bg-white px-3.5 text-sm font-mono text-espresso focus:border-amber-brand"
                 />
               </div>
             </div>
@@ -359,20 +367,27 @@ export function CheckoutModal({
 
           <div>
             <label htmlFor="checkout-note" className="block text-sm font-semibold text-espresso mb-1">
-              Catatan Transaksi (Opsional)
+              {method === 'kasbon' ? 'Catatan Jatuh Tempo (Opsional)' : 'Catatan Transaksi (Opsional)'}
             </label>
             <input
               id="checkout-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Catatan tambahan pada struk"
+              placeholder={
+                method === 'kasbon'
+                  ? 'Misal: Bayar gajian tanggal 1 / besok sore'
+                  : 'Catatan tambahan pada struk'
+              }
               className="w-full min-h-[44px] rounded-xl border border-hairline bg-cream/40 px-3.5 text-sm text-espresso focus:border-crimson focus:bg-white"
             />
           </div>
 
           {error && (
-            <p className="text-sm font-medium text-crimson bg-crimson-soft border border-crimson/25 rounded-xl px-3.5 py-2.5">
+            <p
+              role="alert"
+              className="text-sm font-semibold text-crimson bg-crimson-soft border border-crimson/25 rounded-xl px-3.5 py-2.5"
+            >
               {error}
             </p>
           )}
@@ -391,13 +406,17 @@ export function CheckoutModal({
               type="button"
               disabled={isSubmitting}
               onClick={handleSubmit}
-              className="flex-1 min-h-[46px] px-5 rounded-xl btn-warmindo active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm transition-all duration-150 cursor-pointer shadow-sm"
+              className={`flex-1 min-h-[46px] px-5 rounded-xl active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm transition-all duration-150 cursor-pointer shadow-sm ${
+                method === 'kasbon'
+                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700'
+                  : 'btn-warmindo'
+              }`}
             >
               {isSubmitting
                 ? 'Menyimpan...'
                 : method === 'kasbon'
-                  ? `Simpan Kasbon · ${formatRp(total)}`
-                  : `Bayar Sekarang · ${formatRp(total)}`}
+                  ? `Simpan Kasbon • ${formatRp(total)}`
+                  : `Bayar Sekarang • ${formatRp(total)}`}
             </button>
           </div>
         </div>

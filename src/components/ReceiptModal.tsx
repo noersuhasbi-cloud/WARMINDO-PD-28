@@ -81,10 +81,20 @@ export function ReceiptModal({
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-hairline shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               {isFreshCheckout && (
-                <CheckCircle2 className="w-5 h-5 text-emerald-brand shrink-0" />
+                <CheckCircle2
+                  className={`w-5 h-5 shrink-0 ${
+                    transaction?.paymentMethod === 'kasbon' ? 'text-amber-brand' : 'text-emerald-brand'
+                  }`}
+                />
               )}
               <h3 className="text-base font-bold text-espresso truncate">
-                {isBill ? 'Struk Bill Sementara' : isFreshCheckout ? 'Pembayaran Selesai' : 'Detail & Struk Transaksi'}
+                {isBill
+                  ? 'Struk Bill Sementara'
+                  : isFreshCheckout
+                    ? transaction?.paymentMethod === 'kasbon'
+                      ? 'Kasbon Tersimpan'
+                      : 'Pembayaran Selesai'
+                    : 'Detail & Struk Transaksi'}
               </h3>
             </div>
             <button

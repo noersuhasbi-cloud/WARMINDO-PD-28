@@ -6,12 +6,15 @@ import {
   BookOpen,
   ArrowDownCircle,
   ArrowUpCircle,
-  Trash2,
+  Lock,
+  CheckCircle2,
   X,
 } from 'lucide-react';
 import { EXPENSE_CATEGORIES } from '../data/seed';
 import { useWarkop } from '../store/useWarkopStore';
 import { BauhausPatternSvg } from './BauhausPattern';
+import { KasbonDetailModal } from './KasbonDetailModal';
+import { ReceiptModal } from './ReceiptModal';
 import type { ExpenseCategory, ShiftType, Transaction } from '../types';
 import { formatDateTime, formatRp } from '../utils/format';
 
@@ -24,8 +27,8 @@ export function ShiftKasView() {
     openShift,
     closeShift,
     addCashEntry,
-    deleteCashEntry,
     payKasbon,
+    updateSettings,
     getShiftSummary,
   } = useWarkop();
 
@@ -56,11 +59,29 @@ export function ShiftKasView() {
   const [entryAmount, setEntryAmount] = useState('');
   const [entrySource, setEntrySource] = useState<'tunai' | 'transfer'>('tunai');
 
-  // Kasbon repayment modal
-  const [payingKasbonTx, setPayingKasbonTx] = useState<Transaction | null>(null);
-  const [kasbonPayAmount, setKasbonPayAmount] = useState('');
-  const [kasbonPayMethod, setKasbonPayMethod] = useState<'tunai' | 'qris'>('tunai');
-  const [kasbonPayNote, setKasbonPayNote] = useState('');
+  // Kasbon detail & 2-step settlement modal
+  const [activeKasbonModal, setActiveKasbonModal] = useState<{
+    tx: Transaction;
+    step: 'detail' | 'settle';
+  } | null>(null);
+  const [receiptTx, setReceiptTx] = useState<Transaction | null>(null);
+
+  const shiftLabelById = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const sh of state.shifts) {
+      map[sh.id] = `${sh.cashierName}${sh.shiftType ? ` (${sh.shiftType})` : ''}`;
+    }
+    return map;
+  }, [state.shifts]);
+
+  const kasbonPaymentsByTxId = useMemo(() => {
+    const map: Record<string, typeof state.kasbonPayments> = {};
+    for (const kp of state.kasbonPayments) {
+      if (!map[kp.transactionId]) map[kp.transactionId] = [];
+      map[kp.transactionId].push(kp);
+    }
+    return map;
+  }, [state.kasbonPayments]);
 
   const kasbonList = useMemo(
     () => state.transactions.filter((t) => t.paymentMethod === 'kasbon'),
@@ -116,22 +137,13 @@ export function ShiftKasView() {
     }
   };
 
-  const handleConfirmKasbonPay = async () => {
-    if (!payingKasbonTx || isSubmitting) return;
-    const amt = Number(kasbonPayAmount.replace(/\D/g, '')) || 0;
-    if (amt <= 0) return;
-    const ok = await payKasbon({
-      transactionId: payingKasbonTx.id,
-      amount: amt,
-      method: kasbonPayMethod,
-      note: kasbonPayNote,
-    });
-    if (ok) {
-      setPayingKasbonTx(null);
-      setKasbonPayAmount('');
-      setKasbonPayNote('');
-    }
-  };
+  const activeKasbonTx = useMemo(() => {
+    if (!activeKasbonModal) return null;
+    return (
+      state.transactions.find((t) => t.id === activeKasbonModal.tx.id) ??
+      activeKasbonModal.tx
+    );
+  }, [activeKasbonModal, state.transactions]);
 
   const closedShifts = useMemo(
     () => state.shifts.filter((s) => s.closedAt !== null),
@@ -597,6 +609,12 @@ export function ShiftKasView() {
                 {state.cashEntries.length} catatan
               </span>
             </div>
+            <div className="px-5 py-2.5 bg-cream/70 border-b border-hairline flex items-center gap-2 text-xs text-espresso-muted">
+              <Lock className="w-3.5 h-3.5 text-crimson shrink-0" />
+              <span>
+                Catatan pengeluaran dan kas masuk tersimpan permanen agar arus kas tetap akurat.
+              </span>
+            </div>
             {state.cashEntries.length === 0 ? (
               <p className="px-5 py-12 text-sm text-espresso-muted text-center">
                 Belum ada pengeluaran operasional atau kas masuk yang dicatat.
@@ -626,15 +644,6 @@ export function ShiftKasView() {
                         {entry.type === 'expense' ? '-' : '+'}
                         {formatRp(entry.amount)}
                       </span>
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => void deleteCashEntry(entry.id)}
-                        aria-label={`Hapus ${entry.description}`}
-                        className="p-2 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
                 ))}
@@ -669,13 +678,27 @@ export function ShiftKasView() {
             </div>
           ) : (
             <>
-              {/* MOBILE (< 768px): Kasbon Cards */}
+              {/* MOBILE (< 768px): Kasbon Cards — Tap opens Detail Kasbon */}
               <div className="md:hidden space-y-2.5">
                 {kasbonList.map((tx) => {
                   const remaining = Math.max(0, tx.total - tx.paidAmount);
-                  const isPaid = remaining === 0;
+                  const isPaid = remaining === 0 || tx.kasbonStatus === 'paid';
+                  const payments = kasbonPaymentsByTxId[tx.id] ?? [];
+                  const latestPayment = payments[0];
                   return (
-                    <article key={tx.id} className="warm-card rounded-2xl p-3.5 space-y-2.5">
+                    <article
+                      key={tx.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveKasbonModal({ tx, step: 'detail' })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveKasbonModal({ tx, step: 'detail' });
+                        }
+                      }}
+                      className="warm-card rounded-2xl p-3.5 space-y-2.5 cursor-pointer hover:border-amber-brand/50 transition-colors"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="font-bold text-sm text-espresso truncate">
@@ -684,6 +707,12 @@ export function ShiftKasView() {
                           <p className="text-[11px] text-espresso-muted font-mono tabular-nums mt-0.5 truncate">
                             {tx.invoiceNo} · {formatDateTime(tx.createdAt)}
                           </p>
+                          {isPaid && (tx.paidAt || latestPayment) && (
+                            <p className="text-[11px] text-emerald-brand font-semibold mt-0.5 truncate">
+                              Lunas via {(tx.settlementMethod || latestPayment?.method || 'tunai').toUpperCase()} ·{' '}
+                              {formatDateTime(tx.paidAt || latestPayment?.createdAt || tx.createdAt)}
+                            </p>
+                          )}
                         </div>
                         <span
                           className={`px-2 py-0.5 rounded-lg text-[11px] font-bold shrink-0 ${
@@ -694,14 +723,14 @@ export function ShiftKasView() {
                                 : 'bg-gold-soft text-amber-brand'
                           }`}
                         >
-                          {isPaid ? 'Lunas' : tx.kasbonStatus === 'partial' ? 'Sebagian' : 'Belum Lunas'}
+                          {isPaid ? 'Lunas' : tx.kasbonStatus === 'partial' ? 'Cicilan' : 'Belum Lunas'}
                         </span>
                       </div>
 
                       <div className="pt-2 border-t border-hairline/80 flex items-center justify-between gap-2">
                         <div className="text-xs">
                           <p className="text-espresso-muted">
-                            Total {formatRp(tx.total)}
+                            Total {formatRp(tx.total)} · {tx.items.reduce((s, it) => s + it.qty, 0)} porsi
                           </p>
                           <p className={`font-mono font-extrabold tabular-nums ${isPaid ? 'text-emerald-brand' : 'text-crimson'}`}>
                             Sisa {formatRp(remaining)}
@@ -710,17 +739,17 @@ export function ShiftKasView() {
                         {!isPaid ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              setPayingKasbonTx(tx);
-                              setKasbonPayAmount(String(remaining));
-                              setKasbonPayMethod('tunai');
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveKasbonModal({ tx, step: 'settle' });
                             }}
-                            className="min-h-[40px] px-4 rounded-xl btn-warmindo text-white text-xs font-bold whitespace-nowrap cursor-pointer shadow-xs"
+                            className="min-h-[40px] px-3.5 rounded-xl btn-warmindo text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shadow-xs"
                           >
-                            Bayar
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Catat Pelunasan</span>
                           </button>
                         ) : (
-                          <span className="text-xs font-semibold text-espresso-muted">Selesai</span>
+                          <span className="text-xs font-semibold text-espresso-muted">Lihat Detail</span>
                         )}
                       </div>
                     </article>
@@ -728,7 +757,7 @@ export function ShiftKasView() {
                 })}
               </div>
 
-              {/* DESKTOP (>= 768px): Table */}
+              {/* DESKTOP (>= 768px): Table — Click row opens Detail Kasbon */}
               <div className="hidden md:block warm-card rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -744,9 +773,15 @@ export function ShiftKasView() {
                   <tbody className="divide-y divide-hairline">
                     {kasbonList.map((tx) => {
                       const remaining = Math.max(0, tx.total - tx.paidAmount);
-                      const isPaid = remaining === 0;
+                      const isPaid = remaining === 0 || tx.kasbonStatus === 'paid';
+                      const payments = kasbonPaymentsByTxId[tx.id] ?? [];
+                      const latestPayment = payments[0];
                       return (
-                        <tr key={tx.id} className="hover:bg-cream/50">
+                        <tr
+                          key={tx.id}
+                          onClick={() => setActiveKasbonModal({ tx, step: 'detail' })}
+                          className="hover:bg-cream/60 transition-colors cursor-pointer"
+                        >
                           <td className="py-3 px-4">
                             <p className="font-bold text-espresso">{tx.customerOrTable}</p>
                             <p className="text-xs text-espresso-muted font-mono tabular-nums">
@@ -765,11 +800,17 @@ export function ShiftKasView() {
                               }`}
                             >
                               {isPaid
-                                ? 'Lunas'
+                                ? 'KASBON - Lunas'
                                 : tx.kasbonStatus === 'partial'
-                                  ? 'Sebagian'
-                                  : 'Belum Lunas'}
+                                  ? 'KASBON - Cicilan'
+                                  : 'KASBON - Belum Lunas'}
                             </span>
+                            {isPaid && (tx.paidAt || latestPayment) && (
+                              <p className="text-[11px] text-espresso-muted mt-0.5">
+                                {(tx.settlementMethod || latestPayment?.method || 'tunai').toUpperCase()} ·{' '}
+                                {formatDateTime(tx.paidAt || latestPayment?.createdAt || tx.createdAt)}
+                              </p>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums">
                             {formatRp(tx.total)}
@@ -785,17 +826,17 @@ export function ShiftKasView() {
                             {!isPaid ? (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setPayingKasbonTx(tx);
-                                  setKasbonPayAmount(String(remaining));
-                                  setKasbonPayMethod('tunai');
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveKasbonModal({ tx, step: 'settle' });
                                 }}
-                                className="min-h-[36px] px-3 rounded-lg bg-crimson hover:bg-crimson-deep text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                                className="min-h-[36px] px-3 rounded-lg bg-crimson hover:bg-crimson-deep text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                               >
-                                Bayar
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>Catat Pelunasan</span>
                               </button>
                             ) : (
-                              <span className="text-xs text-espresso-muted">Selesai</span>
+                              <span className="text-xs font-semibold text-espresso-muted">Lihat Detail</span>
                             )}
                           </td>
                         </tr>
@@ -907,97 +948,30 @@ export function ShiftKasView() {
         </ModalPortal>
       )}
 
-      {/* Pay Kasbon Modal */}
-      {payingKasbonTx && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
-            onClick={() => setPayingKasbonTx(null)}
-          >
-            <div
-              className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
-              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
-                <div>
-                  <h3 className="text-lg font-bold text-espresso">Bayar Kasbon</h3>
-                  <p className="text-xs text-espresso-muted">
-                    {payingKasbonTx.customerOrTable} · {payingKasbonTx.invoiceNo}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPayingKasbonTx(null)}
-                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      {/* 2-Step Kasbon Detail & Settlement Modal */}
+      {activeKasbonModal && activeKasbonTx && (
+        <KasbonDetailModal
+          transaction={activeKasbonTx}
+          kasbonPayments={kasbonPaymentsByTxId[activeKasbonTx.id] ?? []}
+          shiftLabel={activeKasbonTx.shiftId ? shiftLabelById[activeKasbonTx.shiftId] : undefined}
+          initialStep={activeKasbonModal.step}
+          isSubmitting={isSubmitting}
+          onClose={() => setActiveKasbonModal(null)}
+          onOpenReceipt={(tx) => setReceiptTx(tx)}
+          onConfirmSettle={payKasbon}
+        />
+      )}
 
-              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
-                <div className="rounded-xl bg-gold-soft border border-amber-brand/30 p-3.5 flex justify-between items-center">
-                  <span className="text-xs font-medium text-espresso">Sisa Tagihan</span>
-                  <span className="font-mono font-extrabold tabular-nums text-amber-brand">
-                    {formatRp(Math.max(0, payingKasbonTx.total - payingKasbonTx.paidAmount))}
-                  </span>
-                </div>
-
-                <div>
-                  <label htmlFor="kp-amt" className="block text-sm font-semibold text-espresso mb-1">
-                    Nominal Bayar (Rp)
-                  </label>
-                  <input
-                    id="kp-amt"
-                    type="text"
-                    inputMode="numeric"
-                    value={kasbonPayAmount}
-                    onChange={(e) => setKasbonPayAmount(e.target.value.replace(/\D/g, ''))}
-                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {(['tunai', 'qris'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setKasbonPayMethod(m)}
-                      className={`min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer ${
-                        kasbonPayMethod === m
-                          ? m === 'tunai'
-                            ? 'border-emerald-brand bg-emerald-brand/10 text-emerald-brand'
-                            : 'border-blue-brand bg-blue-brand/10 text-blue-brand'
-                          : 'border-hairline text-espresso-muted'
-                      }`}
-                    >
-                      {m === 'tunai' ? 'Bayar Tunai (Laci)' : 'Bayar QRIS'}
-                    </button>
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  value={kasbonPayNote}
-                  onChange={(e) => setKasbonPayNote(e.target.value)}
-                  placeholder="Catatan pelunasan (opsional)"
-                  className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
-                />
-              </div>
-
-              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => void handleConfirmKasbonPay()}
-                  className="w-full min-h-[46px] rounded-xl btn-warmindo text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan Pembayaran Kasbon'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
+      {/* Receipt Preview Modal from Kasbon Detail */}
+      {receiptTx && (
+        <ReceiptModal
+          transaction={receiptTx}
+          settings={state.settings}
+          shiftLabel={receiptTx.shiftId ? shiftLabelById[receiptTx.shiftId] : undefined}
+          kasbonPayments={kasbonPaymentsByTxId[receiptTx.id] ?? []}
+          onChangePaperWidth={(paperWidth) => updateSettings({ paperWidth })}
+          onClose={() => setReceiptTx(null)}
+        />
       )}
     </div>
   );

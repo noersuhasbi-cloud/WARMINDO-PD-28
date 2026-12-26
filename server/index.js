@@ -654,6 +654,17 @@ const mapOrder = (r, items) => ({
   change_amount: r.change_amount,
   kasbon_status: r.kasbon_status,
   paid_amount: r.paid_amount,
+  settlement_method: r.settlement_method || null,
+  payment_status:
+    r.status === 'OPEN'
+      ? 'OPEN'
+      : r.status === 'KASBON'
+        ? r.kasbon_status === 'paid'
+          ? 'PAID'
+          : r.kasbon_status === 'partial'
+            ? 'PARTIAL'
+            : 'UNPAID'
+        : 'PAID',
   note: r.note || '',
   is_demo: r.is_demo,
   paid_at: r.paid_at,
@@ -997,15 +1008,10 @@ app.post('/api/expenses', async (req, res) => {
   }
 });
 
-app.delete('/api/expenses/:id', async (req, res) => {
-  try {
-    if (!isUuid(req.params.id)) return res.status(400).json({ error: 'ID tidak valid.' });
-    await pool.query('DELETE FROM expenses WHERE id = $1', [req.params.id]);
-    res.json({ deleted: true, id: req.params.id });
-  } catch (err) {
-    console.error('[DELETE /api/expenses/:id]', err);
-    res.status(500).json({ error: 'Gagal menghapus pengeluaran.' });
-  }
+app.delete('/api/expenses/:id', async (_req, res) => {
+  res.status(403).json({
+    error: 'Catatan pengeluaran dan kas masuk bersifat permanen (immutable ledger) dan tidak dapat dihapus.',
+  });
 });
 
 // Kasbon payments
@@ -1057,13 +1063,24 @@ app.post('/api/kasbon-payments', async (req, res) => {
           ord.is_demo,
         ]
       );
+      const settlementMethod =
+        b.method === 'qris' || b.payment_method === 'qris' ? 'qris' : 'tunai';
       const nextPaid = ord.paid_amount + payVal;
       const nextStatus = nextPaid >= ord.total_amount ? 'paid' : 'partial';
-      await client.query(
-        `UPDATE orders SET paid_amount=$2, kasbon_status=$3, paid_at=CASE WHEN $3='paid' THEN NOW() ELSE paid_at END WHERE id=$1`,
-        [orderId, nextPaid, nextStatus]
+      const updOrd = await client.query(
+        `UPDATE orders SET paid_amount=$2, kasbon_status=$3, settlement_method=$4,
+         paid_at=CASE WHEN $3='paid' THEN NOW() ELSE paid_at END
+         WHERE id=$1 RETURNING paid_at`,
+        [orderId, nextPaid, nextStatus, settlementMethod]
       );
-      return { status: 201, payment: pRes.rows[0], order_kasbon_status: nextStatus, order_paid_amount: nextPaid };
+      return {
+        status: 201,
+        payment: pRes.rows[0],
+        order_kasbon_status: nextStatus,
+        order_paid_amount: nextPaid,
+        settlement_method: settlementMethod,
+        paid_at: updOrd.rows[0]?.paid_at || null,
+      };
     });
 
     if (out.notFound) return res.status(404).json({ error: 'Kasbon tidak ditemukan.' });

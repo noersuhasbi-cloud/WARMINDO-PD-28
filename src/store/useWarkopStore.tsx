@@ -322,6 +322,7 @@ function mapApiOrderToTransaction(o: ApiOrder): Transaction {
     changeAmount: o.change_amount,
     kasbonStatus: o.kasbon_status,
     paidAmount: o.paid_amount,
+    settlementMethod: o.settlement_method ?? null,
     note: o.note || undefined,
     isDemo: o.is_demo,
   };
@@ -1016,15 +1017,29 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             };
 
         let synced = false;
+        let finalTx: Transaction = localTx;
         if (isOnline) {
           try {
-            if (payload.sourceOpenBillId) {
-              await apiClient.updateOrder(orderId, body as Parameters<typeof apiClient.updateOrder>[1]);
-            } else {
-              await apiClient.createOrder(body as Parameters<typeof apiClient.createOrder>[0]);
+            const res = payload.sourceOpenBillId
+              ? await apiClient.updateOrder(orderId, body as Parameters<typeof apiClient.updateOrder>[1])
+              : await apiClient.createOrder(body as Parameters<typeof apiClient.createOrder>[0]);
+            if (res?.order) {
+              finalTx = mapApiOrderToTransaction(res.order);
+              setState((prev) => ({
+                ...prev,
+                transactions: [finalTx, ...prev.transactions.filter((t) => t.id !== finalTx.id)],
+              }));
             }
             synced = true;
-          } catch {
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 400) {
+              setState((prev) => ({
+                ...prev,
+                transactions: prev.transactions.filter((t) => t.id !== localTx.id),
+              }));
+              pushToast('Gagal menyimpan transaksi', 'error', err.message);
+              return null;
+            }
             synced = false;
           }
         }
@@ -1042,14 +1057,17 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           });
         }
 
+        setSyncVersion((v) => v + 1);
         pushToast(
-          status === 'KASBON' ? 'Kasbon tersimpan' : 'Transaksi berhasil',
-          status === 'KASBON' ? 'warning' : 'success',
+          status === 'KASBON'
+            ? `Kasbon atas nama ${customerOrTable} berhasil disimpan`
+            : 'Transaksi berhasil',
+          'success',
           synced
-            ? `${invoiceNo} · ${customerOrTable}`
-            : `${invoiceNo} · Disimpan offline (antre sync)`
+            ? `${finalTx.invoiceNo} · ${customerOrTable}`
+            : `${finalTx.invoiceNo} · Disimpan offline (antre sync)`
         );
-        return localTx;
+        return finalTx;
       } finally {
         setIsSubmitting(false);
       }
@@ -1257,12 +1275,19 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           isDemo,
         };
 
+        const paidAtIso = nextStatus === 'paid' ? nowIso : tx.paidAt ?? null;
         setState((prev) => ({
           ...prev,
           kasbonPayments: [localPayment, ...prev.kasbonPayments],
           transactions: prev.transactions.map((t) =>
             t.id === tx.id
-              ? { ...t, paidAmount: nextPaid, kasbonStatus: nextStatus }
+              ? {
+                  ...t,
+                  paidAmount: nextPaid,
+                  kasbonStatus: nextStatus,
+                  paidAt: paidAtIso,
+                  settlementMethod: method,
+                }
               : t
           ),
         }));
@@ -1281,7 +1306,28 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         let synced = false;
         if (isOnline) {
           try {
-            await apiClient.createKasbonPayment(body);
+            const res = await apiClient.createKasbonPayment(body);
+            if (res?.payment) {
+              const serverPayment = mapApiKasbonPayment(res.payment);
+              setState((prev) => ({
+                ...prev,
+                kasbonPayments: [
+                  serverPayment,
+                  ...prev.kasbonPayments.filter((p) => p.id !== localPayment.id && p.id !== serverPayment.id),
+                ],
+                transactions: prev.transactions.map((t) =>
+                  t.id === tx.id
+                    ? {
+                        ...t,
+                        paidAmount: res.order_paid_amount ?? nextPaid,
+                        kasbonStatus: res.order_kasbon_status ?? nextStatus,
+                        paidAt: res.paid_at ?? paidAtIso,
+                        settlementMethod: res.settlement_method ?? method,
+                      }
+                    : t
+                ),
+              }));
+            }
             synced = true;
           } catch {
             synced = false;
@@ -1300,8 +1346,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           });
         }
 
+        setSyncVersion((v) => v + 1);
         pushToast(
-          nextStatus === 'paid' ? 'Kasbon lunas' : 'Cicilan kasbon tercatat',
+          nextStatus === 'paid'
+            ? `Kasbon ${tx.customerOrTable} lunas`
+            : 'Cicilan kasbon tercatat',
           'success',
           synced ? `${tx.customerOrTable} · ${method.toUpperCase()}` : 'Disimpan offline (antre sync)'
         );
@@ -1509,7 +1558,17 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         let synced = false;
         if (isOnline) {
           try {
-            await apiClient.createExpense(body);
+            const res = await apiClient.createExpense(body);
+            if (res?.expense) {
+              const serverExp = mapApiExpense(res.expense);
+              setState((prev) => ({
+                ...prev,
+                cashEntries: [
+                  serverExp,
+                  ...prev.cashEntries.filter((e) => e.id !== localEntry.id && e.id !== serverExp.id),
+                ],
+              }));
+            }
             synced = true;
           } catch {
             synced = false;
@@ -1528,6 +1587,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           });
         }
 
+        setSyncVersion((v) => v + 1);
         pushToast(
           entry.type === 'expense' ? 'Pengeluaran dicatat' : 'Kas masuk dicatat',
           'success',
@@ -1542,43 +1602,15 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteCashEntry = useCallback(
-    async (entryId: string): Promise<boolean> => {
-      setIsSubmitting(true);
-      try {
-        const isDemo = isDemoRef.current;
-        const target = state.cashEntries.find((e) => e.id === entryId);
-        setState((prev) => ({
-          ...prev,
-          cashEntries: prev.cashEntries.filter((e) => e.id !== entryId),
-        }));
-        let synced = false;
-        if (isOnline) {
-          try {
-            await apiClient.deleteExpense(entryId);
-            synced = true;
-          } catch {
-            synced = false;
-          }
-        }
-        if (!synced) {
-          queueMutation({
-            queueId: generateUuid(),
-            action: 'DELETE_EXPENSE',
-            entityId: entryId,
-            label: `Hapus Kas: ${target?.description ?? ''}`,
-            amount: target?.amount ?? 0,
-            createdAt: new Date().toISOString(),
-            isDemo,
-            payload: { id: entryId },
-          });
-        }
-        pushToast('Catatan kas dihapus', 'info');
-        return true;
-      } finally {
-        setIsSubmitting(false);
-      }
+    async (_entryId: string): Promise<boolean> => {
+      pushToast(
+        'Catatan arus kas bersifat permanen',
+        'warning',
+        'Pengeluaran dan kas masuk tidak dapat dihapus. Catat entri penyeimbang jika ada koreksi.'
+      );
+      return false;
     },
-    [state.cashEntries, isOnline, queueMutation, pushToast]
+    [pushToast]
   );
 
   // --- MENU & MODIFIER CRUD ---

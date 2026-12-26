@@ -136,7 +136,10 @@ export function MobileCartCheckoutDrawer({
       return;
     }
     if (method === 'kasbon' && !customerOrTable.trim()) {
-      setError('Isi nama pelanggan untuk mencatat kasbon.');
+      setError('Wajib isi nama pelanggan untuk mencatat kasbon');
+      const el = document.getElementById('mobile-kasbon-name');
+      el?.focus();
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     onConfirmPayment({
@@ -564,13 +567,36 @@ export function MobileCartCheckoutDrawer({
               )}
 
               {method === 'kasbon' && (
-                <div className="space-y-2.5 rounded-2xl border border-amber-brand/35 bg-gold-soft/75 p-3.5">
+                <div className="space-y-2.5 rounded-2xl border border-amber-brand/40 bg-gold-soft/80 p-3.5">
                   <p className="text-xs text-espresso leading-relaxed">
-                    Transaksi akan tersimpan berstatus <strong>KASBON - Belum Lunas</strong> dan otomatis masuk rekap piutang di <strong>Kas &amp; Shift</strong> serta <strong>Keuangan</strong>.
+                    Transaksi disimpan sebagai <strong>KASBON - Belum Lunas</strong> (tidak masuk laci tunai sampai dilunasi) dan otomatis menambah rekap piutang di <strong>Shift</strong>, <strong>Bill</strong>, &amp; <strong>Keuangan</strong>.
                   </p>
                   <div>
+                    <label htmlFor="mobile-kasbon-name" className="block text-xs font-bold text-espresso mb-1">
+                      Nama Pelanggan <span className="text-crimson">*</span>
+                    </label>
+                    <input
+                      id="mobile-kasbon-name"
+                      type="text"
+                      value={customerOrTable}
+                      onChange={(e) => {
+                        onChangeCustomer(e.target.value);
+                        if (error) setError('');
+                      }}
+                      placeholder="Contoh: Bang Rudi / Kos Belakang"
+                      className={`w-full min-h-[42px] rounded-xl border bg-white px-3 text-sm text-espresso focus:border-amber-brand ${
+                        !customerOrTable.trim() ? 'border-crimson/60' : 'border-hairline'
+                      }`}
+                    />
+                    {!customerOrTable.trim() && (
+                      <p className="text-[11px] font-semibold text-crimson mt-1">
+                        Wajib isi nama pelanggan untuk mencatat kasbon
+                      </p>
+                    )}
+                  </div>
+                  <div>
                     <label htmlFor="mobile-kasbon-phone" className="block text-xs font-semibold text-espresso mb-1">
-                      No. HP / WA (Opsional)
+                      No. WA (Opsional)
                     </label>
                     <input
                       id="mobile-kasbon-phone"
@@ -578,7 +604,7 @@ export function MobileCartCheckoutDrawer({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="08xx-xxxx-xxxx"
-                      className="w-full min-h-[42px] rounded-xl border border-hairline bg-white px-3 text-sm font-mono text-espresso focus:border-crimson"
+                      className="w-full min-h-[42px] rounded-xl border border-hairline bg-white px-3 text-sm font-mono text-espresso focus:border-amber-brand"
                     />
                   </div>
                 </div>
@@ -586,7 +612,7 @@ export function MobileCartCheckoutDrawer({
 
               <div>
                 <label htmlFor="mobile-checkout-note" className="block text-xs font-semibold text-espresso mb-1">
-                  Catatan / Referensi (Opsional)
+                  {method === 'kasbon' ? 'Catatan Jatuh Tempo (Opsional)' : 'Catatan / Referensi (Opsional)'}
                 </label>
                 <input
                   id="mobile-checkout-note"
@@ -597,7 +623,7 @@ export function MobileCartCheckoutDrawer({
                     method === 'qris'
                       ? 'Misal: Ref QRIS / nama pengirim'
                       : method === 'kasbon'
-                        ? 'Misal: Bayar gajian tanggal 1'
+                        ? 'Misal: Bayar gajian tanggal 1 / besok sore'
                         : 'Catatan tambahan pada struk'
                   }
                   className="w-full min-h-[42px] rounded-xl border border-hairline bg-cream/40 px-3 text-sm text-espresso focus:border-crimson focus:bg-white"
@@ -616,24 +642,38 @@ export function MobileCartCheckoutDrawer({
           </div>
 
           {/* Sticky Footer (shrink-0) */}
-          <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] grid grid-cols-5 gap-2 shadow-[0_-4px_12px_-6px_rgba(43,12,16,0.08)]">
+          <div className="shrink-0 z-[70] bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] grid grid-cols-12 gap-2 shadow-[0_-4px_12px_-6px_rgba(43,12,16,0.08)]">
             <button
               type="button"
               disabled={items.length === 0 || isSubmitting}
               onClick={onSaveOpenBill}
-              className="col-span-2 min-h-[46px] px-2 rounded-xl border border-amber-brand/45 bg-gold-soft text-amber-brand hover:bg-amber-brand/15 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              className="col-span-4 min-h-[46px] px-2 rounded-xl border border-amber-brand/45 bg-gold-soft text-amber-brand hover:bg-amber-brand/15 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <BookmarkPlus className="w-4 h-4 shrink-0" />
-              <span className="truncate">{isSubmitting ? '...' : 'Simpan Open Bill'}</span>
+              <span className="truncate">{isSubmitting ? '...' : 'Open Bill'}</span>
             </button>
             <button
               type="button"
               disabled={items.length === 0 || isSubmitting}
               onClick={handlePayNow}
-              className="col-span-3 min-h-[46px] px-3 rounded-xl btn-warmindo active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap cursor-pointer"
+              className={`col-span-8 min-h-[46px] px-3 rounded-xl active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap cursor-pointer transition-colors ${
+                method === 'kasbon'
+                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700'
+                  : 'btn-warmindo'
+              }`}
             >
-              <CreditCard className="w-4 h-4 shrink-0" />
-              <span>{isSubmitting ? 'Menyimpan...' : 'Bayar Sekarang'}</span>
+              {method === 'kasbon' ? (
+                <BookOpen className="w-4 h-4 shrink-0" />
+              ) : (
+                <CreditCard className="w-4 h-4 shrink-0" />
+              )}
+              <span className="truncate">
+                {isSubmitting
+                  ? 'Menyimpan...'
+                  : method === 'kasbon'
+                    ? `Simpan Kasbon • ${formatRp(total)}`
+                    : `Bayar Sekarang • ${formatRp(total)}`}
+              </span>
             </button>
           </div>
         </div>

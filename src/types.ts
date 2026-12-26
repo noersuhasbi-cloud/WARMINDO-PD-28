@@ -81,6 +81,7 @@ export interface Transaction {
   changeAmount: number;
   kasbonStatus: KasbonStatus;
   paidAmount: number;
+  settlementMethod?: 'tunai' | 'qris' | null;
   note?: string;
   isDemo?: boolean;
 }

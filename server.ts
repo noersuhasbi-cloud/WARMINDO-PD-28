@@ -238,6 +238,17 @@ function mapOrderRow(
     change_amount: row.changeAmount,
     kasbon_status: row.kasbonStatus,
     paid_amount: row.paidAmount,
+    settlement_method: row.settlementMethod ?? null,
+    payment_status:
+      row.status === 'OPEN'
+        ? 'OPEN'
+        : row.status === 'KASBON'
+          ? row.kasbonStatus === 'paid'
+            ? 'PAID'
+            : row.kasbonStatus === 'partial'
+              ? 'PARTIAL'
+              : 'UNPAID'
+          : 'PAID',
     note: row.note,
     is_demo: row.isDemo,
     paid_at: row.paidAt ? row.paidAt.toISOString() : null,
@@ -420,9 +431,12 @@ app.put('/api/settings', async (req: Request, res: Response) => {
       paperWidth: incoming.paperWidth === '80mm' ? '80mm' : '58mm',
       showPaymentInfoOnReceipt: Boolean(incoming.showPaymentInfoOnReceipt),
       receiptPaymentInfo: String(incoming.receiptPaymentInfo ?? '').trim(),
-      menuCategories: Array.isArray(incoming.menuCategories)
-        ? incoming.menuCategories.map((c: unknown) => String(c).trim()).filter(Boolean)
-        : DEFAULT_SETTINGS.menuCategories,
+      menuCategories: (() => {
+        const cleaned = Array.isArray(incoming.menuCategories)
+          ? incoming.menuCategories.map((c: unknown) => String(c).trim()).filter(Boolean)
+          : [];
+        return cleaned.length > 0 ? cleaned : DEFAULT_SETTINGS.menuCategories;
+      })(),
       quickCheckoutMenuIds: Array.isArray(incoming.quickCheckoutMenuIds)
         ? incoming.quickCheckoutMenuIds.filter((id: unknown) => typeof id === 'string').slice(0, 3)
         : [],
@@ -1484,18 +1498,10 @@ app.post('/api/expenses', async (req: Request, res: Response) => {
   }
 });
 
-app.delete('/api/expenses/:id', async (req: Request, res: Response) => {
-  try {
-    const id = req.params['id'];
-    if (!isUuid(id)) {
-      res.status(400).json({ error: 'ID pengeluaran tidak valid.' });
-      return;
-    }
-    await db.delete(expenses).where(eq(expenses.id, id));
-    res.json({ deleted: true, id });
-  } catch (error) {
-    handleDbError(res, 'DELETE /api/expenses/:id', error);
-  }
+app.delete('/api/expenses/:id', async (_req: Request, res: Response) => {
+  res.status(403).json({
+    error: 'Catatan pengeluaran dan kas masuk bersifat permanen (immutable ledger) dan tidak dapat dihapus.',
+  });
 });
 
 // --- KASBON PAYMENTS ---
@@ -1582,24 +1588,34 @@ app.post('/api/kasbon-payments', async (req: Request, res: Response) => {
 
       const nextPaid = order.paidAmount + payVal;
       const nextStatus = nextPaid >= order.total ? 'paid' : 'partial';
+      const paidAt = nextStatus === 'paid' ? new Date() : order.paidAt;
 
       await tx
         .update(orders)
         .set({
           paidAmount: nextPaid,
           kasbonStatus: nextStatus,
-          paidAt: nextStatus === 'paid' ? new Date() : order.paidAt,
+          settlementMethod: method,
+          paidAt,
           updatedAt: new Date(),
         })
         .where(eq(orders.id, order.id));
 
-      return { payment, kasbonStatus: nextStatus, paidAmount: nextPaid };
+      return {
+        payment,
+        kasbonStatus: nextStatus,
+        paidAmount: nextPaid,
+        settlementMethod: method,
+        paidAt: paidAt ? paidAt.toISOString() : null,
+      };
     });
 
     res.status(201).json({
       payment: mapKasbonPaymentRow(result.payment),
       order_kasbon_status: result.kasbonStatus,
       order_paid_amount: result.paidAmount,
+      settlement_method: result.settlementMethod,
+      paid_at: result.paidAt,
     });
   } catch (error) {
     if (error instanceof Error && error.message === 'NOT_FOUND') {

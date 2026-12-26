@@ -17,6 +17,7 @@ import {
   ImagePlus,
   Loader2,
   Star,
+  Lock,
 } from 'lucide-react';
 import { useWarkop } from '../../store/useWarkopStore';
 import type {
@@ -267,14 +268,6 @@ export function SettingsMenuTab() {
     setEditingCatValue('');
   };
 
-  const handleDeleteCategory = (idx: number) => {
-    if (categories.length <= 1) {
-      pushToast('Minimal 1 kategori harus tersisa', 'warning');
-      return;
-    }
-    void updateSettings({ menuCategories: categories.filter((_, i) => i !== idx) });
-  };
-
   // Modifier add
   const handleAddModifier = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,6 +328,13 @@ export function SettingsMenuTab() {
             <p className="text-xs text-espresso-muted mt-0.5">
               Urutan di bawah ini langsung mengatur urutan tab kategori di halaman Kasir.
             </p>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border border-hairline bg-cream/70 px-3.5 py-2 text-xs text-espresso-muted">
+            <Lock className="w-3.5 h-3.5 text-crimson shrink-0" />
+            <span>
+              Kategori kasir dilindungi dari penghapusan permanen agar daftar menu dan rekap laporan tetap utuh. Anda tetap dapat menambah, mengubah nama, atau mengatur urutan.
+            </span>
           </div>
 
           <form onSubmit={handleAddCategory} className="flex flex-col sm:flex-row gap-2.5">
@@ -417,14 +417,6 @@ export function SettingsMenuTab() {
                         className="p-2 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
                       >
                         <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCategory(idx)}
-                        aria-label="Hapus kategori"
-                        className="p-2 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </>

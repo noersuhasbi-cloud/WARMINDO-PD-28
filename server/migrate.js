@@ -92,6 +92,7 @@ export async function autoMigrateDatabase() {
         change_amount INTEGER NOT NULL DEFAULT 0,
         kasbon_status TEXT NOT NULL DEFAULT 'none',
         paid_amount INTEGER NOT NULL DEFAULT 0,
+        settlement_method TEXT,
         note TEXT NOT NULL DEFAULT '',
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         paid_at TIMESTAMPTZ,
@@ -145,6 +146,7 @@ export async function autoMigrateDatabase() {
     `);
 
     await client.query(`ALTER TABLE menus ADD COLUMN IF NOT EXISTS image_url TEXT;`);
+    await client.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS settlement_method TEXT;`);
 
     const indexes = [
       `CREATE INDEX IF NOT EXISTS idx_shifts_demo_status ON shifts (is_demo, status);`,

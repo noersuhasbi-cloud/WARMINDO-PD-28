@@ -150,6 +150,8 @@ export interface ApiOrder {
   change_amount: number;
   kasbon_status: 'none' | 'unpaid' | 'partial' | 'paid';
   paid_amount: number;
+  settlement_method?: 'tunai' | 'qris' | null;
+  payment_status?: 'OPEN' | 'UNPAID' | 'PARTIAL' | 'PAID';
   note: string;
   is_demo?: boolean;
   paid_at?: string | null;
@@ -488,6 +490,8 @@ export const apiClient = {
       payment: ApiKasbonPayment;
       order_kasbon_status: 'unpaid' | 'partial' | 'paid';
       order_paid_amount: number;
+      settlement_method?: 'tunai' | 'qris' | null;
+      paid_at?: string | null;
       deduplicated?: boolean;
     }>('/api/kasbon-payments', {
       method: 'POST',

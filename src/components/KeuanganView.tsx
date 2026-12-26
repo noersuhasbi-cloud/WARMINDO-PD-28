@@ -15,6 +15,7 @@ import {
 import { Download, FileSpreadsheet, FileBarChart2, TrendingUp, BarChart3, Loader2, CloudOff, Clock } from 'lucide-react';
 import { useWarkop } from '../store/useWarkopStore';
 import type { ApiReportSummary } from '../services/cloudSqlApi';
+import { buildLocalReportSummary } from '../services/syncEngine';
 import { ExecutivePdfModal } from './ExecutivePdfModal';
 import { BauhausPatternSvg } from './BauhausPattern';
 import {
@@ -42,7 +43,10 @@ export function KeuanganView() {
   const [range, setRange] = useState<RangeKey>('today');
   const [customStart, setCustomStart] = useState(getTodayKey());
   const [customEnd, setCustomEnd] = useState(getTodayKey());
-  const [summary, setSummary] = useState<ApiReportSummary | null>(null);
+  const [remoteSummary, setRemoteSummary] = useState<{
+    key: string;
+    data: ApiReportSummary;
+  } | null>(null);
   const [loadingReport, setLoadingReport] = useState(false);
   const [showExecutivePdf, setShowExecutivePdf] = useState(false);
 
@@ -68,6 +72,20 @@ export function KeuanganView() {
     return { start: '', end: '' };
   }, [range, customStart, customEnd]);
 
+  const localSummary = useMemo(
+    () =>
+      buildLocalReportSummary({
+        transactions: state.transactions,
+        cashEntries: state.cashEntries,
+        startKey: dateBounds.start,
+        endKey: dateBounds.end,
+        isDemo: isDemoMode,
+      }),
+    [state.transactions, state.cashEntries, dateBounds.start, dateBounds.end, isDemoMode]
+  );
+
+  const reportVersionKey = `${dateBounds.start}_${dateBounds.end}_${syncVersion}_${state.transactions.length}_${state.cashEntries.length}_${state.kasbonPayments.length}_${isDemoMode}`;
+
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -79,7 +97,9 @@ export function KeuanganView() {
         endKey: dateBounds.end || undefined,
       });
       if (active) {
-        setSummary(res);
+        if (res) {
+          setRemoteSummary({ key: reportVersionKey, data: res });
+        }
         setLoadingReport(false);
       }
     };
@@ -89,12 +109,16 @@ export function KeuanganView() {
     };
   }, [
     dateBounds,
-    state.transactions.length,
-    state.cashEntries.length,
-    syncVersion,
-    isDemoMode,
+    reportVersionKey,
     fetchReportSummary,
   ]);
+
+  // Real-time instant summary: uses live localSummary immediately on any mutation,
+  // and upgrades cleanly to authoritative remoteSummary when online & version-matched.
+  const summary: ApiReportSummary =
+    pendingLocalCount === 0 && remoteSummary?.key === reportVersionKey
+      ? remoteSummary.data
+      : localSummary;
 
   const filteredTx = useMemo(() => {
     return state.transactions.filter((t) => {

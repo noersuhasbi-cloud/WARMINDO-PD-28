@@ -106,6 +106,7 @@ export const orders = pgTable(
     changeAmount: integer('change_amount').notNull().default(0),
     kasbonStatus: text('kasbon_status').notNull().default('none'), // none | unpaid | partial | paid
     paidAmount: integer('paid_amount').notNull().default(0),
+    settlementMethod: text('settlement_method'), // tunai | qris when kasbon settled
     note: text('note').notNull().default(''),
     isDemo: boolean('is_demo').notNull().default(false),
     paidAt: timestamp('paid_at', { withTimezone: true }),

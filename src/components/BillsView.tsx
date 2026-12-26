@@ -11,11 +11,9 @@ import {
   Loader2,
   Lock,
   CheckCircle2,
-  X,
 } from 'lucide-react';
 import { useWarkop } from '../store/useWarkopStore';
 import { BauhausPatternSvg } from './BauhausPattern';
-import { ModalPortal } from './ModalPortal';
 import type { OpenBill, PaymentMethod, Transaction } from '../types';
 import {
   calcCartTotals,
@@ -24,6 +22,7 @@ import {
   timeAgoShort,
 } from '../utils/format';
 import { CheckoutModal } from './CheckoutModal';
+import { KasbonDetailModal } from './KasbonDetailModal';
 import { ReceiptModal } from './ReceiptModal';
 
 interface BillsViewProps {
@@ -51,10 +50,10 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
   const [previewBill, setPreviewBill] = useState<OpenBill | null>(null);
   const [previewTx, setPreviewTx] = useState<Transaction | null>(null);
   const [confirmDeleteBillId, setConfirmDeleteBillId] = useState<string | null>(null);
-  const [payingKasbonTx, setPayingKasbonTx] = useState<Transaction | null>(null);
-  const [kasbonPayAmount, setKasbonPayAmount] = useState('');
-  const [kasbonPayMethod, setKasbonPayMethod] = useState<'tunai' | 'qris'>('tunai');
-  const [kasbonPayNote, setKasbonPayNote] = useState('');
+  const [activeKasbonModal, setActiveKasbonModal] = useState<{
+    tx: Transaction;
+    step: 'detail' | 'settle';
+  } | null>(null);
 
   const shiftLabelById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -73,22 +72,13 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
     return map;
   }, [state.kasbonPayments]);
 
-  const handleConfirmKasbonPay = async () => {
-    if (!payingKasbonTx || isSubmitting) return;
-    const amt = Number(kasbonPayAmount.replace(/\D/g, '')) || 0;
-    if (amt <= 0) return;
-    const ok = await payKasbon({
-      transactionId: payingKasbonTx.id,
-      amount: amt,
-      method: kasbonPayMethod,
-      note: kasbonPayNote,
-    });
-    if (ok) {
-      setPayingKasbonTx(null);
-      setKasbonPayAmount('');
-      setKasbonPayNote('');
-    }
-  };
+  const activeKasbonTx = useMemo(() => {
+    if (!activeKasbonModal) return null;
+    return (
+      state.transactions.find((t) => t.id === activeKasbonModal.tx.id) ??
+      activeKasbonModal.tx
+    );
+  }, [activeKasbonModal, state.transactions]);
 
   const filteredHistory = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -409,7 +399,29 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                     .join(', ');
 
                   return (
-                    <article key={tx.id} className="warm-card rounded-2xl p-3.5 space-y-2.5">
+                    <article
+                      key={tx.id}
+                      role={isKasbon ? 'button' : undefined}
+                      tabIndex={isKasbon ? 0 : undefined}
+                      onClick={
+                        isKasbon
+                          ? () => setActiveKasbonModal({ tx, step: 'detail' })
+                          : undefined
+                      }
+                      onKeyDown={
+                        isKasbon
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setActiveKasbonModal({ tx, step: 'detail' });
+                              }
+                            }
+                          : undefined
+                      }
+                      className={`warm-card rounded-2xl p-3.5 space-y-2.5 ${
+                        isKasbon ? 'cursor-pointer hover:border-amber-brand/50 transition-colors' : ''
+                      }`}
+                    >
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="min-w-0 flex-1">
                           <p className="font-bold text-sm text-espresso truncate">
@@ -433,9 +445,11 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                           {itemsPreview}
                           {tx.items.length > 3 ? ` +${tx.items.length - 3} lainnya` : ''}
                         </p>
-                        {latestPayment && (
+                        {(latestPayment || (isKasbon && tx.paidAt)) && (
                           <p className="text-[11px] text-emerald-brand font-semibold mt-1">
-                            Pelunasan: {latestPayment.method.toUpperCase()} · {formatDateTime(latestPayment.createdAt)}
+                            Pelunasan:{' '}
+                            {(tx.settlementMethod || latestPayment?.method || 'tunai').toUpperCase()} ·{' '}
+                            {formatDateTime(tx.paidAt || latestPayment?.createdAt || tx.createdAt)}
                           </p>
                         )}
                       </div>
@@ -450,11 +464,9 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                           {canSettle && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setPayingKasbonTx(tx);
-                                setKasbonPayAmount(String(remaining));
-                                setKasbonPayMethod('tunai');
-                                setKasbonPayNote('');
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveKasbonModal({ tx, step: 'settle' });
                               }}
                               className="min-h-[40px] px-3 rounded-xl btn-warmindo text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                             >
@@ -464,7 +476,10 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                           )}
                           <button
                             type="button"
-                            onClick={() => setPreviewTx(tx)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewTx(tx);
+                            }}
                             aria-label="Lihat Detail / Cetak Struk"
                             className="min-h-[40px] px-3 rounded-xl border border-hairline bg-cream inline-flex items-center gap-1.5 text-xs font-semibold text-espresso hover:text-crimson cursor-pointer whitespace-nowrap"
                           >
@@ -520,7 +535,17 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                           .join(', ');
 
                         return (
-                          <tr key={tx.id} className="hover:bg-cream/50 transition-colors">
+                          <tr
+                            key={tx.id}
+                            onClick={
+                              isKasbon
+                                ? () => setActiveKasbonModal({ tx, step: 'detail' })
+                                : undefined
+                            }
+                            className={`hover:bg-cream/50 transition-colors ${
+                              isKasbon ? 'cursor-pointer' : ''
+                            }`}
+                          >
                             <td className="py-3 px-4">
                               <p className="font-mono text-xs font-bold text-espresso tabular-nums">
                                 {tx.invoiceNo}
@@ -549,9 +574,10 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                               <span className={`text-xs font-bold ${methodColor}`}>
                                 {statusLabel}
                               </span>
-                              {latestPayment && (
+                              {(latestPayment || (isKasbon && tx.paidAt)) && (
                                 <p className="text-[11px] text-espresso-muted mt-0.5">
-                                  Lunas/Bayar {latestPayment.method.toUpperCase()} · {formatDateTime(latestPayment.createdAt)}
+                                  Lunas/Bayar {(tx.settlementMethod || latestPayment?.method || 'tunai').toUpperCase()} ·{' '}
+                                  {formatDateTime(tx.paidAt || latestPayment?.createdAt || tx.createdAt)}
                                 </p>
                               )}
                             </td>
@@ -568,11 +594,9 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                                 {canSettle && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setPayingKasbonTx(tx);
-                                      setKasbonPayAmount(String(remaining));
-                                      setKasbonPayMethod('tunai');
-                                      setKasbonPayNote('');
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setActiveKasbonModal({ tx, step: 'settle' });
                                     }}
                                     className="min-h-[36px] px-3 rounded-lg btn-warmindo text-white text-xs font-bold cursor-pointer"
                                   >
@@ -581,7 +605,10 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() => setPreviewTx(tx)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPreviewTx(tx);
+                                  }}
                                   title="Lihat Detail / Cetak Struk"
                                   className="min-h-[36px] px-3 rounded-lg border border-hairline bg-cream text-espresso text-xs font-semibold inline-flex items-center gap-1.5 hover:text-crimson hover:bg-crimson-soft transition-colors cursor-pointer"
                                 >
@@ -620,97 +647,17 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
         />
       )}
 
-      {payingKasbonTx && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/55 p-0 md:p-4 animate-fade-in"
-            onClick={() => setPayingKasbonTx(null)}
-          >
-            <div
-              className="w-full md:max-w-md bg-white rounded-t-3xl md:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
-              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-espresso">Catat Pelunasan Kasbon</h3>
-                  <p className="text-xs text-espresso-muted truncate">
-                    {payingKasbonTx.customerOrTable} · {payingKasbonTx.invoiceNo}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPayingKasbonTx(null)}
-                  aria-label="Tutup"
-                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
-                <div className="rounded-xl bg-gold-soft border border-amber-brand/30 p-3.5 flex justify-between items-center">
-                  <span className="text-xs font-medium text-espresso">Sisa Tagihan</span>
-                  <span className="font-mono font-extrabold tabular-nums text-amber-brand">
-                    {formatRp(Math.max(0, payingKasbonTx.total - payingKasbonTx.paidAmount))}
-                  </span>
-                </div>
-
-                <div>
-                  <label htmlFor="bills-kp-amt" className="block text-sm font-semibold text-espresso mb-1">
-                    Nominal Bayar (Rp)
-                  </label>
-                  <input
-                    id="bills-kp-amt"
-                    type="text"
-                    inputMode="numeric"
-                    value={kasbonPayAmount}
-                    onChange={(e) => setKasbonPayAmount(e.target.value.replace(/\D/g, ''))}
-                    className="w-full min-h-[46px] rounded-xl border border-hairline px-3.5 font-mono text-lg font-bold tabular-nums focus:border-crimson"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {(['tunai', 'qris'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setKasbonPayMethod(m)}
-                      className={`min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer ${
-                        kasbonPayMethod === m
-                          ? m === 'tunai'
-                            ? 'border-emerald-brand bg-emerald-brand/10 text-emerald-brand'
-                            : 'border-blue-brand bg-blue-brand/10 text-blue-brand'
-                          : 'border-hairline text-espresso-muted'
-                      }`}
-                    >
-                      {m === 'tunai' ? 'Bayar Tunai (Laci)' : 'Bayar QRIS'}
-                    </button>
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  value={kasbonPayNote}
-                  onChange={(e) => setKasbonPayNote(e.target.value)}
-                  placeholder="Catatan pelunasan (opsional)"
-                  className="w-full min-h-[42px] rounded-xl border border-hairline px-3.5 text-sm focus:border-crimson"
-                />
-              </div>
-
-              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => void handleConfirmKasbonPay()}
-                  className="w-full min-h-[46px] rounded-xl btn-warmindo text-white text-sm font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan Pelunasan Kasbon'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
+      {activeKasbonModal && activeKasbonTx && (
+        <KasbonDetailModal
+          transaction={activeKasbonTx}
+          kasbonPayments={kasbonPaymentsByTxId[activeKasbonTx.id] ?? []}
+          shiftLabel={activeKasbonTx.shiftId ? shiftLabelById[activeKasbonTx.shiftId] : undefined}
+          initialStep={activeKasbonModal.step}
+          isSubmitting={isSubmitting}
+          onClose={() => setActiveKasbonModal(null)}
+          onOpenReceipt={(tx) => setPreviewTx(tx)}
+          onConfirmSettle={payKasbon}
+        />
       )}
 
       {(previewTx || previewBill) && (
