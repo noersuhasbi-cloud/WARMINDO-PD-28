@@ -19,8 +19,8 @@ export function SettingsView() {
     { key: 'demo', label: 'Data Demo', desc: isDemoMode ? 'Aktif (terisolasi)' : 'Mode uji coba', icon: FlaskConical },
     {
       key: 'sync',
-      label: 'Cloud SQL & Sync',
-      desc: 'Koneksi & antrean offline',
+      label: 'Database & Sync',
+      desc: 'Supabase & auto-sync 2 mnt',
       icon: Database,
       badge: syncQueue.length > 0 ? syncQueue.length : undefined,
     },
@@ -35,7 +35,7 @@ export function SettingsView() {
             Pengaturan
           </h1>
           <p className="text-xs md:text-sm text-espresso/80 font-medium mt-0.5">
-            Profil warung, manajemen menu &amp; HPP, isolasi data demo, serta sinkronisasi Cloud SQL offline-first
+            Profil warung, manajemen menu &amp; HPP, isolasi data demo, serta sinkronisasi PostgreSQL Supabase otomatis
           </p>
         </div>
       </div>

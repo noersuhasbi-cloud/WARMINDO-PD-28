@@ -163,7 +163,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
         isLoading && state.openBills.length === 0 ? (
           <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center flex flex-col items-center gap-2 text-espresso-muted">
             <Loader2 className="w-6 h-6 animate-spin text-crimson" />
-            <p className="text-sm">Memuat open bill dari Cloud SQL...</p>
+            <p className="text-sm">Memuat open bill dari PostgreSQL Cloud...</p>
           </div>
         ) : state.openBills.length === 0 ? (
           <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center">
@@ -355,7 +355,7 @@ export function BillsView({ onLoadBillToCart, onGoToKasir, onGoToShift }: BillsV
           {isLoading && state.transactions.length === 0 ? (
             <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center flex flex-col items-center gap-2 text-espresso-muted">
               <Loader2 className="w-6 h-6 animate-spin text-crimson" />
-              <p className="text-sm">Memuat riwayat transaksi dari Cloud SQL...</p>
+              <p className="text-sm">Memuat riwayat transaksi dari PostgreSQL Cloud...</p>
             </div>
           ) : filteredHistory.length === 0 ? (
             <div className="rounded-2xl border border-hairline bg-white px-6 py-14 text-center">

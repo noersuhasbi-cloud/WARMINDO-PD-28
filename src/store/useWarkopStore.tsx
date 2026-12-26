@@ -7,51 +7,57 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { buildDemoPack, createInitialState, DEFAULT_SETTINGS } from '../data/seed';
-import { auth, logOut, signInWithGoogle } from '../lib/firebase';
+import { buildDemoPack, createInitialState } from '../data/seed';
 import {
-  apiClient,
-  ApiError,
+  getEffectiveSupabaseConfig,
   loadConnectionConfig,
   saveConnectionConfig,
-  type ApiExpense,
-  type ApiKasbonPayment,
-  type ApiMenu,
-  type ApiModifier,
-  type ApiOrder,
-  type ApiOrderItem,
-  type ApiReportSummary,
-  type ApiShift,
-  type HealthResult,
-} from '../services/apiClient';
+  testSupabaseConnection,
+  type SupabaseHealthResult,
+} from '../lib/supabaseClient';
 import {
+  AUTO_SYNC_INTERVAL_MS,
+  buildCashFlowRow,
   buildLocalReportSummary,
+  buildOrderRowFromOpenBill,
+  buildOrderRowFromTransaction,
+  cancelOpenBillInSupabase,
   clearDemoLocalCache,
+  deleteDemoDataInSupabase,
+  deleteMenuInSupabase,
   enqueueItem,
   flushOfflineQueue,
+  isSyncLocked,
   loadDemoModeFlag,
+  loadLastSyncedAt,
   loadModeCache,
   loadQueue,
   loadReportSnapshot,
+  pullCloudSnapshot,
+  pushCashFlowToSupabase,
+  pushKasbonSettlementToSupabase,
+  pushMenusToSupabase,
+  pushOrderRowToSupabase,
+  pushSettingsToSupabase,
+  pushShiftToSupabase,
+  retrySingleQueueItem,
   saveDemoModeFlag,
+  saveLastSyncedAt,
   saveModeCache,
   saveQueue,
   saveReportSnapshot,
-} from '../services/syncEngine';
+} from '../lib/syncEngine';
+import type { ApiReportSummary } from '../services/apiClient';
 import type {
   AppState,
   CashEntry,
   ConnectionConfig,
   ExpenseCategory,
-  ImageKey,
   KasbonPayment,
-  MenuCategory,
   MenuItem,
   ModifierGroupName,
   ModifierGroupType,
   ModifierOption,
-  ModifierType,
   OfflineQueueItem,
   OpenBill,
   OrderItem,
@@ -115,17 +121,15 @@ interface WarkopContextValue {
   isSyncing: boolean;
   isOnline: boolean;
   isDemoMode: boolean;
-  authRequired: boolean;
-  currentUser: User | null;
   loadError: string | null;
   syncQueue: OfflineQueueItem[];
   connectionConfig: ConnectionConfig;
-  lastHealth: HealthResult | null;
+  lastHealth: SupabaseHealthResult | null;
+  lastSyncedAt: string | null;
+  nextSyncAt: number | null;
   syncVersion: number;
 
   refreshAll: (modeOverride?: boolean) => Promise<void>;
-  handleGoogleSignIn: () => Promise<void>;
-  handleSignOut: () => Promise<void>;
   pushToast: (title: string, variant?: ToastMessage['variant'], description?: string) => void;
   dismissToast: (id: string) => void;
 
@@ -134,12 +138,11 @@ interface WarkopContextValue {
   seedDemoData: () => Promise<boolean>;
   deleteDemoData: () => Promise<boolean>;
 
-  // Offline Sync & Connection controls
-  updateConnectionConfig: (config: ConnectionConfig) => void;
-  testCloudSqlConnection: () => Promise<HealthResult>;
-  syncNow: () => Promise<void>;
+  // Offline Sync & Supabase Connection controls (ZERO-DELETE queue)
+  updateConnectionConfig: (config: ConnectionConfig, options?: { silent?: boolean }) => void;
+  testDatabaseConnection: () => Promise<SupabaseHealthResult>;
+  syncNow: (options?: { silent?: boolean }) => Promise<void>;
   retryQueueItem: (queueId: string) => Promise<void>;
-  removeQueueItem: (queueId: string) => void;
   exportEmergencyBackup: () => string;
   importEmergencyBackup: (jsonText: string) => boolean;
 
@@ -192,7 +195,7 @@ interface WarkopContextValue {
   ) => Promise<boolean>;
   deleteModifierItem: (id: string) => Promise<boolean>;
 
-  // Reports Summary (Cloud SQL + Local-Merged fallback)
+  // Reports Summary (Real-time synced state + WIB aggregation)
   fetchReportSummary: (params: {
     start?: string;
     end?: string;
@@ -209,169 +212,6 @@ interface WarkopContextValue {
 }
 
 const WarkopContext = createContext<WarkopContextValue | null>(null);
-
-function mapApiMenu(m: ApiMenu): MenuItem {
-  return {
-    id: m.id,
-    name: m.name,
-    category: m.category as MenuCategory,
-    sortOrder: m.sort_order ?? 0,
-    sellPrice: m.sell_price,
-    hpp: m.hpp,
-    modifierType: (m.modifier_type || m.modifier_group || 'none') as ModifierType,
-    imageKey: (m.image_key || 'mie') as ImageKey,
-    imageUrl: m.image_url ?? null,
-    isBestSeller: m.is_best_seller,
-    isAvailable: m.is_available,
-    isQuickCheckout: m.is_quick_checkout,
-    isDemo: m.is_demo,
-  };
-}
-
-function mapApiModifier(mod: ApiModifier): ModifierOption {
-  return {
-    id: mod.id,
-    modifierType: mod.modifier_type,
-    groupName: mod.group_name,
-    label: mod.label,
-    priceDelta: mod.price_delta,
-    hppDelta: mod.hpp_delta,
-    sortOrder: mod.sort_order,
-    isAvailable: mod.is_available,
-    isDemo: mod.is_demo,
-  };
-}
-
-function mapApiShift(s: ApiShift): ShiftRecord {
-  return {
-    id: s.id,
-    cashierName: s.cashier_name,
-    shiftType: s.shift_type ?? 'Pagi',
-    openedAt: s.opened_at,
-    closedAt: s.closed_at,
-    openingCash: s.opening_cash,
-    expectedClosingCash: s.expected_closing_cash,
-    actualClosingCash: s.actual_closing_cash,
-    difference: s.difference,
-    notes: s.notes,
-    isDemo: s.is_demo,
-  };
-}
-
-function mapApiOrderItems(items: ApiOrderItem[]): OrderItem[] {
-  return items.map((it) => ({
-    lineId: it.id ?? generateId('line'),
-    menuId: it.menu_id ?? '',
-    name: it.name,
-    category: (it.category || 'Mie & Telur') as MenuCategory,
-    qty: it.qty,
-    basePrice: it.base_price,
-    baseHpp: it.base_hpp,
-    modifierLabel: it.modifier_label,
-    modifierPrice: it.modifier_price,
-    modifierHpp: it.modifier_hpp,
-    unitPriceSnapshot: it.unit_price_snapshot,
-    unitHppSnapshot: it.unit_hpp_snapshot,
-    totalHppSnapshot: it.total_hpp_snapshot,
-    note: it.note,
-  }));
-}
-
-function toApiOrderItems(items: OrderItem[]): ApiOrderItem[] {
-  return items.map((it) => {
-    const unitPriceSnapshot = it.basePrice + it.modifierPrice;
-    const unitHppSnapshot = it.baseHpp + it.modifierHpp;
-    const totalHppSnapshot = unitHppSnapshot * it.qty;
-    return {
-      menu_id: it.menuId || null,
-      name: it.name,
-      category: it.category,
-      qty: it.qty,
-      base_price: it.basePrice,
-      base_hpp: it.baseHpp,
-      modifier_label: it.modifierLabel,
-      modifier_price: it.modifierPrice,
-      modifier_hpp: it.modifierHpp,
-      unit_price_snapshot: unitPriceSnapshot,
-      unit_hpp_snapshot: unitHppSnapshot,
-      total_hpp_snapshot: totalHppSnapshot,
-      note: it.note,
-    };
-  });
-}
-
-function mapApiOrderToTransaction(o: ApiOrder): Transaction {
-  return {
-    id: o.id,
-    invoiceNo: o.invoice_no,
-    createdAt: o.created_at,
-    paidAt: o.paid_at ?? null,
-    shiftId: o.shift_id,
-    orderType: o.order_type,
-    customerOrTable: o.customer_or_table,
-    customerPhone: o.customer_phone ?? undefined,
-    items: mapApiOrderItems(o.items),
-    subtotal: o.subtotal,
-    discountType: o.discount_type,
-    discountValue: o.discount_value,
-    discountAmount: o.discount_amount,
-    total: o.total,
-    totalHpp: o.total_hpp,
-    paymentMethod: (o.payment_method ?? 'tunai') as PaymentMethod,
-    cashReceived: o.cash_received,
-    changeAmount: o.change_amount,
-    kasbonStatus: o.kasbon_status,
-    paidAmount: o.paid_amount,
-    settlementMethod: o.settlement_method ?? null,
-    note: o.note || undefined,
-    isDemo: o.is_demo,
-  };
-}
-
-function mapApiOrderToOpenBill(o: ApiOrder): OpenBill {
-  return {
-    id: o.id,
-    billCode: o.invoice_no,
-    tableOrName: o.customer_or_table,
-    orderType: o.order_type,
-    items: mapApiOrderItems(o.items),
-    discountType: o.discount_type,
-    discountValue: o.discount_value,
-    note: o.note,
-    createdAt: o.created_at,
-    updatedAt: o.updated_at,
-    isDemo: o.is_demo,
-  };
-}
-
-function mapApiExpense(e: ApiExpense): CashEntry {
-  return {
-    id: e.id,
-    type: e.type,
-    category: e.category as ExpenseCategory | 'Tambahan Modal' | 'Lainnya',
-    description: e.description,
-    amount: e.amount,
-    paymentSource: e.payment_source,
-    shiftId: e.shift_id,
-    createdAt: e.created_at,
-    isDemo: e.is_demo,
-  };
-}
-
-function mapApiKasbonPayment(p: ApiKasbonPayment): KasbonPayment {
-  return {
-    id: p.id,
-    transactionId: p.order_id,
-    invoiceNo: p.invoice_no,
-    customerName: p.customer_name,
-    amount: p.amount,
-    method: p.method,
-    shiftId: p.shift_id,
-    createdAt: p.created_at,
-    note: p.note || undefined,
-    isDemo: p.is_demo,
-  };
-}
 
 function computeLocalShiftSummary(
   shift: ShiftRecord,
@@ -414,9 +254,15 @@ function makeCode(prefix: 'PD28' | 'BL'): string {
   return `${prefix}-${dk}-${rnd}`;
 }
 
+function canPushToSupabaseNow(): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return getEffectiveSupabaseConfig().configured;
+}
+
 export function WarkopProvider({ children }: { children: React.ReactNode }) {
   const initialDemo = useMemo(() => loadDemoModeFlag(), []);
   const initialCache = useMemo(() => loadModeCache(initialDemo), [initialDemo]);
+  const initialConfig = useMemo(() => loadConnectionConfig(), []);
 
   const [isDemoMode, setIsDemoModeState] = useState<boolean>(initialDemo);
   const [state, setState] = useState<AppState>(initialCache.state);
@@ -428,18 +274,22 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [authRequired, setAuthRequired] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [syncQueue, setSyncQueue] = useState<OfflineQueueItem[]>(() => loadQueue());
-  const [connectionConfig, setConnectionConfig] = useState<ConnectionConfig>(() =>
-    loadConnectionConfig()
+  const [connectionConfig, setConnectionConfig] = useState<ConnectionConfig>(initialConfig);
+  const [lastHealth, setLastHealth] = useState<SupabaseHealthResult | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => loadLastSyncedAt());
+  const [nextSyncAt, setNextSyncAt] = useState<number | null>(() =>
+    initialConfig.autoSync ? Date.now() + AUTO_SYNC_INTERVAL_MS : null
   );
-  const [lastHealth, setLastHealth] = useState<HealthResult | null>(null);
   const [syncVersion, setSyncVersion] = useState<number>(0);
 
   const isDemoRef = useRef(isDemoMode);
   isDemoRef.current = isDemoMode;
+
+  const isSyncingRef = useRef(false);
+  const autoSyncRef = useRef(connectionConfig.autoSync);
+  autoSyncRef.current = connectionConfig.autoSync;
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -469,161 +319,278 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const refreshAll = useCallback(
-    async (modeOverride?: boolean) => {
-      const demo = modeOverride ?? isDemoRef.current;
-      // Load local cache instantly so UI is snappy even offline
-      const cached = loadModeCache(demo);
-      setState(cached.state);
-      setModifiers(cached.modifiers);
+  const markSyncedTimestamp = useCallback((iso?: string) => {
+    const ts = iso ?? new Date().toISOString();
+    saveLastSyncedAt(ts);
+    setLastSyncedAt(ts);
+  }, []);
 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setLoadError(null);
-        return;
-      }
+  /**
+   * Loads local cache immediately, then pulls latest snapshot directly from Supabase PostgreSQL.
+   */
+  const refreshAll = useCallback(async (modeOverride?: boolean) => {
+    const demo = modeOverride ?? isDemoRef.current;
+    const cached = loadModeCache(demo);
+    setState(cached.state);
+    setModifiers(cached.modifiers);
 
-      setIsLoading(true);
+    if (!canPushToSupabaseNow()) {
       setLoadError(null);
-      try {
-        const [
-          settingsRes,
-          menusRes,
-          modifiersRes,
-          activeShiftRes,
-          shiftsRes,
-          ordersRes,
-          expensesRes,
-          paymentsRes,
-        ] = await Promise.all([
-          apiClient.getSettings().catch(() => null),
-          apiClient.getMenus(demo),
-          apiClient.getModifiers(demo),
-          apiClient.getActiveShift(demo),
-          apiClient.getShifts(demo),
-          apiClient.getOrders('OPEN|PAID|KASBON', demo),
-          apiClient.getExpenses(undefined, demo),
-          apiClient.getKasbonPayments(demo),
-        ]);
-
-        setAuthRequired(false);
-
-        // If there are pending local items for this mode, don't overwrite local state with stale server data
-        const pendingForMode = loadQueue().filter((q) => q.isDemo === demo);
-        if (pendingForMode.length > 0) {
-          setLoadError(null);
-          return;
-        }
-
-        const openBills = ordersRes.orders
-          .filter((o) => o.status === 'OPEN')
-          .map(mapApiOrderToOpenBill);
-        const transactions = ordersRes.orders
-          .filter((o) => o.status !== 'OPEN')
-          .map(mapApiOrderToTransaction);
-
-        const nextSettings: StoreSettings = {
-          ...DEFAULT_SETTINGS,
-          ...cached.state.settings,
-          ...(settingsRes?.settings ?? {}),
-        };
-
-        const nextState: AppState = {
-          ...cached.state,
-          menu: menusRes.menus.map(mapApiMenu),
-          openBills,
-          transactions,
-          cashEntries: expensesRes.expenses.map(mapApiExpense),
-          kasbonPayments: paymentsRes.payments.map(mapApiKasbonPayment),
-          shifts: shiftsRes.shifts.map(mapApiShift),
-          activeShiftId: activeShiftRes.shift?.id ?? null,
-          settings: nextSettings,
-        };
-        const nextMods = modifiersRes.modifiers.map(mapApiModifier);
-
-        if (isDemoRef.current === demo) {
-          setState(nextState);
-          setModifiers(nextMods);
-        }
-        saveModeCache(demo, nextState, nextMods);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          setAuthRequired(true);
-          setLoadError(null);
-        } else {
-          const msg = error instanceof Error ? error.message : 'Mode Lokal Offline aktif.';
-          setLoadError(msg);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    []
-  );
-
-  const syncNow = useCallback(async () => {
-    if (isSyncing) return;
-    const currentQ = loadQueue();
-    if (currentQ.length === 0) {
-      await refreshAll();
-      pushToast('Data sudah sinkron', 'success', 'Tidak ada antrean offline pending.');
       return;
     }
 
-    setIsSyncing(true);
+    setIsLoading(true);
+    setLoadError(null);
     try {
-      const res = await flushOfflineQueue((q) => setSyncQueue(q));
-      if (res.remainingQueue.length === 0) {
+      const started = performance.now();
+      const pulled = await pullCloudSnapshot(demo);
+      const latencyMs = Math.max(1, Math.round(performance.now() - started));
+      if (pulled) {
+        if (isDemoRef.current === demo) {
+          setState(pulled.state);
+          setModifiers(pulled.modifiers);
+        }
+        setLastSyncedAt(pulled.syncedAt);
+        setLastHealth({
+          connected: true,
+          database: 'connected',
+          latencyMs,
+          timestamp: pulled.syncedAt,
+          message: `Terhubung ke PostgreSQL Cloud • ${latencyMs} ms`,
+        });
         setSyncVersion((v) => v + 1);
-        await refreshAll();
-        pushToast(
-          'Sinkronisasi selesai',
-          'success',
-          `${res.syncedCount} perubahan terkirim ke Cloud SQL.`
-        );
-      } else if (res.stoppedOffline) {
-        pushToast(
-          'Koneksi terputus saat sinkron',
-          'warning',
-          `${res.syncedCount} terkirim · ${res.remainingQueue.length} tetap aman di antrean.`
-        );
-      } else {
-        pushToast(
-          'Sebagian data gagal dikirim',
-          'error',
-          `${res.failedCount} item perlu dicoba ulang di Tab 4 Pengaturan.`
-        );
       }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Gagal menarik data dari PostgreSQL.';
+      setLoadError(msg);
     } finally {
-      setIsSyncing(false);
+      setIsLoading(false);
     }
-  }, [isSyncing, refreshAll, pushToast]);
+  }, []);
 
-  const retryQueueItem = useCallback(
-    async (_queueId: string) => {
-      await syncNow();
-    },
-    [syncNow]
-  );
+  /**
+   * Two-Way Sync Cycle:
+   * 1. Push pending offline queue strictly in FIFO dependency order (auto-migrating legacy payloads).
+   * 2. Pull fresh cloud state from Supabase PostgreSQL so multi-device changes appear seamlessly.
+   */
+  const syncNow = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = Boolean(options?.silent);
+      if (isSyncingRef.current || isSyncLocked()) return;
 
-  const removeQueueItem = useCallback(
-    (queueId: string) => {
-      const next = loadQueue().filter((q) => q.queueId !== queueId);
-      saveQueue(next);
-      setSyncQueue(next);
-      pushToast('Item dihapus dari antrean', 'info');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!silent) {
+          pushToast(
+            'Perangkat sedang offline',
+            'warning',
+            'Data tetap aman di antrean lokal dan akan terkirim otomatis saat online.'
+          );
+        }
+        if (autoSyncRef.current) setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+        return;
+      }
+
+      const cfg = getEffectiveSupabaseConfig();
+      if (!cfg.configured) {
+        if (!silent) {
+          pushToast(
+            'Kredensial Supabase belum diisi',
+            'warning',
+            'Masukkan Supabase Project URL dan Anon Public Key di Pengaturan → Database & Sync.'
+          );
+        }
+        if (autoSyncRef.current) setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+        return;
+      }
+
+      isSyncingRef.current = true;
+      setIsSyncing(true);
+      try {
+        // Step A: PUSH pending offline queue (FIFO + idempotent UPSERT)
+        const pushRes = await flushOfflineQueue((q) => setSyncQueue(q));
+
+        // Step B: PULL latest cloud snapshot when connection is healthy
+        let pullError: string | null = null;
+        if (!pushRes.stoppedOffline && !pushRes.notConfigured) {
+          try {
+            const started = performance.now();
+            const pulled = await pullCloudSnapshot(isDemoRef.current);
+            const latencyMs = Math.max(1, Math.round(performance.now() - started));
+            if (pulled) {
+              setState(pulled.state);
+              setModifiers(pulled.modifiers);
+              setLastSyncedAt(pulled.syncedAt);
+              setLastHealth({
+                connected: true,
+                database: 'connected',
+                latencyMs,
+                timestamp: pulled.syncedAt,
+                message: `Terhubung ke PostgreSQL Cloud • ${latencyMs} ms`,
+              });
+              setSyncVersion((v) => v + 1);
+            }
+          } catch (err) {
+            pullError = err instanceof Error ? err.message : 'Gagal menarik data terbaru dari Supabase.';
+          }
+        }
+
+        if (autoSyncRef.current) {
+          setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+        }
+
+        if (!silent) {
+          if (pushRes.remainingQueue.length === 0 && !pullError) {
+            if (pushRes.syncedCount > 0) {
+              pushToast(
+                'Sinkronisasi selesai',
+                'success',
+                `${pushRes.syncedCount} perubahan terkirim ke PostgreSQL Cloud.`
+              );
+            } else {
+              pushToast(
+                'Data sudah sinkron',
+                'success',
+                'Data terbaru berhasil diperbarui dari PostgreSQL Cloud.'
+              );
+            }
+          } else if (pushRes.stoppedOffline) {
+            pushToast(
+              'Koneksi terputus saat sinkron',
+              'warning',
+              `${pushRes.syncedCount} terkirim · ${pushRes.remainingQueue.length} tetap aman di antrean.`
+            );
+          } else if (pushRes.remainingQueue.length > 0) {
+            pushToast(
+              'Sebagian item gagal dikirim',
+              'error',
+              `${pushRes.syncedCount} terkirim · ${pushRes.remainingQueue.length} item perlu diperiksa di Monitor Sinkronisasi.`
+            );
+          } else if (pullError) {
+            pushToast('Gagal menarik data terbaru', 'warning', pullError);
+          }
+        }
+      } finally {
+        isSyncingRef.current = false;
+        setIsSyncing(false);
+      }
     },
     [pushToast]
   );
 
-  // Track online/offline & auto-sync when internet returns
+  const retryQueueItem = useCallback(
+    async (queueId: string) => {
+      if (isSyncingRef.current || isSyncLocked()) return;
+      isSyncingRef.current = true;
+      setIsSyncing(true);
+      try {
+        const res = await retrySingleQueueItem(queueId, (q) => setSyncQueue(q));
+        if (res.ok) {
+          const nowIso = new Date().toISOString();
+          markSyncedTimestamp(nowIso);
+          if (res.remainingQueue.length === 0 && canPushToSupabaseNow()) {
+            try {
+              const pulled = await pullCloudSnapshot(isDemoRef.current);
+              if (pulled) {
+                setState(pulled.state);
+                setModifiers(pulled.modifiers);
+                setLastSyncedAt(pulled.syncedAt);
+              }
+            } catch {
+              // keep pushed success state
+            }
+          }
+          setSyncVersion((v) => v + 1);
+          pushToast('Item berhasil disinkronkan', 'success', 'Data sudah tersimpan di PostgreSQL Cloud.');
+        } else {
+          pushToast(
+            'Gagal mengirim item',
+            'error',
+            res.errorMessage ?? 'Periksa koneksi Supabase dan coba lagi.'
+          );
+        }
+      } finally {
+        isSyncingRef.current = false;
+        setIsSyncing(false);
+      }
+    },
+    [markSyncedTimestamp, pushToast]
+  );
+
+  // Scheduled Two-Way Auto-Sync every 2 minutes (120,000 ms)
+  useEffect(() => {
+    if (!connectionConfig.autoSync) {
+      setNextSyncAt(null);
+      return;
+    }
+
+    setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+    const intervalId = window.setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+        return;
+      }
+      if (!getEffectiveSupabaseConfig().configured) {
+        setNextSyncAt(Date.now() + AUTO_SYNC_INTERVAL_MS);
+        return;
+      }
+      void syncNow({ silent: true });
+    }, AUTO_SYNC_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [connectionConfig.autoSync, syncNow]);
+
+  // Initial load: test connection + flush any pending queue + pull latest cloud snapshot
+  useEffect(() => {
+    let active = true;
+    const boot = async () => {
+      const cfg = getEffectiveSupabaseConfig();
+      if (!cfg.configured) {
+        if (active) {
+          setLastHealth({
+            connected: false,
+            database: 'disconnected',
+            latencyMs: 0,
+            timestamp: new Date().toISOString(),
+            message: 'Kredensial Supabase belum diisi',
+          });
+        }
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (active) {
+          setLastHealth({
+            connected: false,
+            database: 'offline',
+            latencyMs: 0,
+            timestamp: new Date().toISOString(),
+            message: 'Perangkat sedang offline. Mode lokal aktif.',
+          });
+        }
+        return;
+      }
+
+      const health = await testSupabaseConnection();
+      if (!active) return;
+      setLastHealth(health);
+      if (health.connected) {
+        await syncNow({ silent: true });
+      }
+    };
+    void boot();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Online / Offline listeners: recover & flush immediately when internet returns
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      const cfg = loadConnectionConfig();
-      if (cfg.autoSync && loadQueue().length > 0) {
-        void syncNow();
-      } else {
-        void refreshAll();
+      if (getEffectiveSupabaseConfig().configured) {
+        void syncNow({ silent: true });
       }
     };
     const handleOffline = () => {
@@ -635,36 +602,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [syncNow, refreshAll]);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-      void refreshAll();
-    });
-    return () => unsub();
-  }, [refreshAll]);
-
-  const handleGoogleSignIn = useCallback(async () => {
-    try {
-      await signInWithGoogle();
-      setAuthRequired(false);
-      await refreshAll();
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Gagal login Google.';
-      pushToast('Login dibatalkan', 'error', msg);
-    }
-  }, [pushToast, refreshAll]);
-
-  const handleSignOut = useCallback(async () => {
-    try {
-      await logOut();
-      setAuthRequired(true);
-      pushToast('Berhasil keluar dari akun Google', 'info');
-    } catch {
-      pushToast('Gagal keluar', 'error');
-    }
-  }, [pushToast]);
+  }, [syncNow]);
 
   // --- DEMO MODE CONTROLS ---
   const setDemoMode = useCallback(
@@ -688,71 +626,54 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
     if (isSubmitting) return false;
     setIsSubmitting(true);
     try {
-      // Build local demo pack first for instant fallback & quick checkout defaults
       const pack = buildDemoPack(generateUuid);
-      let savedOnline = false;
-      let quickIds = pack.quickCheckoutMenuIds;
+      const demoState: AppState = {
+        ...createInitialState(),
+        menu: pack.menus,
+        transactions: pack.transactions,
+        openBills: [],
+        cashEntries: pack.cashEntries,
+        kasbonPayments: [],
+        shifts: [pack.shift],
+        activeShiftId: pack.shift.id,
+        settings: {
+          ...state.settings,
+          quickCheckoutMenuIds: pack.quickCheckoutMenuIds,
+        },
+      };
 
-      if (isOnline) {
+      saveModeCache(true, demoState, pack.modifiers);
+      saveDemoModeFlag(true);
+      setIsDemoModeState(true);
+      isDemoRef.current = true;
+      setState(demoState);
+      setModifiers(pack.modifiers);
+
+      let savedOnline = false;
+      if (canPushToSupabaseNow()) {
         try {
-          const res = await apiClient.seedDemoData();
-          if (res.seeded) {
-            savedOnline = true;
-            if (Array.isArray(res.quick_checkout_menu_ids) && res.quick_checkout_menu_ids.length > 0) {
-              quickIds = res.quick_checkout_menu_ids;
-            }
+          await pushSettingsToSupabase(demoState.settings, undefined, pack.modifiers);
+          await pushMenusToSupabase(pack.menus, true);
+          await pushShiftToSupabase(pack.shift, true);
+          for (const tx of pack.transactions) {
+            await pushOrderRowToSupabase(buildOrderRowFromTransaction(tx, []));
           }
+          for (const cf of pack.cashEntries) {
+            await pushCashFlowToSupabase(cf, true);
+          }
+          markSyncedTimestamp();
+          savedOnline = true;
         } catch {
           savedOnline = false;
         }
       }
 
-      if (savedOnline) {
-        // Switch cache & refresh from Cloud SQL demo records
-        saveDemoModeFlag(true);
-        setIsDemoModeState(true);
-        isDemoRef.current = true;
-        await refreshAll(true);
-        // Set quick checkout defaults on settings if empty
-        setState((prev) => ({
-          ...prev,
-          settings: {
-            ...prev.settings,
-            quickCheckoutMenuIds: prev.menu
-              .filter((m) => m.name === 'Gorengan' || m.name === 'Kerupuk')
-              .map((m) => m.id)
-              .slice(0, 3),
-          },
-        }));
-      } else {
-        // Save isolated demo pack purely in local demo cache
-        const demoState: AppState = {
-          ...createInitialState(),
-          menu: pack.menus,
-          transactions: pack.transactions,
-          openBills: [],
-          cashEntries: pack.cashEntries,
-          kasbonPayments: [],
-          shifts: [pack.shift],
-          activeShiftId: pack.shift.id,
-          settings: {
-            ...state.settings,
-            quickCheckoutMenuIds: quickIds,
-          },
-        };
-        saveModeCache(true, demoState, pack.modifiers);
-        saveDemoModeFlag(true);
-        setIsDemoModeState(true);
-        isDemoRef.current = true;
-        setState(demoState);
-        setModifiers(pack.modifiers);
-      }
-
+      setSyncVersion((v) => v + 1);
       pushToast(
         'Data Demo Warkop PD 28 dimuat',
         'success',
         savedOnline
-          ? 'Tersimpan terisolasi di Cloud SQL (is_demo = true).'
+          ? 'Tersimpan terisolasi di PostgreSQL Supabase (is_demo = true).'
           : 'Tersimpan terisolasi di cache lokal browser.'
       );
       return true;
@@ -766,17 +687,17 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, isOnline, state.settings, refreshAll, pushToast]);
+  }, [isSubmitting, state.settings, markSyncedTimestamp, pushToast]);
 
   const deleteDemoData = useCallback(async (): Promise<boolean> => {
     if (isSubmitting) return false;
     setIsSubmitting(true);
     try {
-      if (isOnline) {
+      if (canPushToSupabaseNow()) {
         try {
-          await apiClient.deleteDemoData();
+          await deleteDemoDataInSupabase();
         } catch {
-          // Even if offline/unreachable, proceed clearing isolated local demo cache
+          // Proceed clearing isolated local demo cache even if offline/unreachable
         }
       }
       clearDemoLocalCache();
@@ -797,28 +718,32 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, isOnline, state.settings, pushToast]);
+  }, [isSubmitting, state.settings, pushToast]);
 
   // --- CONNECTION & BACKUP CONTROLS ---
   const updateConnectionConfig = useCallback(
-    (config: ConnectionConfig) => {
+    (config: ConnectionConfig, options?: { silent?: boolean }) => {
       saveConnectionConfig(config);
       setConnectionConfig(config);
-      pushToast('Konfigurasi koneksi disimpan', 'success');
+      if (!options?.silent) {
+        pushToast('Konfigurasi Supabase disimpan', 'success');
+      }
     },
     [pushToast]
   );
 
-  const testCloudSqlConnection = useCallback(async (): Promise<HealthResult> => {
-    const res = await apiClient.checkHealth();
+  const testDatabaseConnection = useCallback(async (): Promise<SupabaseHealthResult> => {
+    const res = await testSupabaseConnection();
     setLastHealth(res);
-    pushToast(
-      res.connected ? 'Terhubung ke PostgreSQL' : 'Mode Lokal Offline',
-      res.connected ? 'success' : 'warning',
-      `${res.latencyMs} ms`
-    );
+    if (res.connected) {
+      pushToast('Terhubung ke PostgreSQL Cloud', 'success', `${res.latencyMs} ms`);
+      // Trigger immediate two-way sync so any queued items flush right away
+      void syncNow({ silent: true });
+    } else {
+      pushToast('Koneksi Database Belum Terhubung', 'warning', res.message);
+    }
     return res;
-  }, [pushToast]);
+  }, [pushToast, syncNow]);
 
   const exportEmergencyBackup = useCallback((): string => {
     return JSON.stringify(
@@ -904,7 +829,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
     [activeShift, getShiftSummary]
   );
 
-  // --- TRANSACTIONS & OPEN BILLS (Offline-First + Client UUID + Idempotency Key) ---
+  // --- TRANSACTIONS & OPEN BILLS (Direct Supabase + Resilient Offline Queue) ---
   const completeCheckout = useCallback(
     async (payload: CheckoutPayload): Promise<Transaction | null> => {
       if (isSubmitting) return null;
@@ -918,7 +843,6 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           payload.customerOrTable.trim() ||
           (payload.orderType === 'dine_in' ? 'Umum (Makan Sini)' : 'Umum (Bungkus)');
         const orderId = payload.sourceOpenBillId || generateUuid();
-        const idempotencyKey = generateUuid();
         const existingBill = payload.sourceOpenBillId
           ? state.openBills.find((b) => b.id === payload.sourceOpenBillId)
           : undefined;
@@ -982,64 +906,14 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           transactions: [localTx, ...prev.transactions.filter((t) => t.id !== localTx.id)],
         }));
 
-        const apiItems = toApiOrderItems(lockedItems);
-        const body = payload.sourceOpenBillId
-          ? {
-              status,
-              shift_id: activeShift?.id ?? null,
-              order_type: payload.orderType,
-              customer_or_table: customerOrTable,
-              customer_phone: payload.customerPhone?.trim() || '',
-              discount_type: payload.discountType,
-              discount_value: payload.discountValue,
-              payment_method: payload.paymentMethod,
-              cash_received: cashReceived,
-              note: payload.note?.trim() || '',
-              items: apiItems,
-            }
-          : {
-              id: orderId,
-              idempotency_key: idempotencyKey,
-              invoice_no: invoiceNo,
-              status,
-              shift_id: activeShift?.id ?? null,
-              order_type: payload.orderType,
-              customer_or_table: customerOrTable,
-              customer_phone: payload.customerPhone?.trim() || undefined,
-              discount_type: payload.discountType,
-              discount_value: payload.discountValue,
-              payment_method: payload.paymentMethod,
-              cash_received: cashReceived,
-              note: payload.note?.trim() || undefined,
-              is_demo: isDemo,
-              created_at: nowIso,
-              items: apiItems,
-            };
-
+        const orderRow = buildOrderRowFromTransaction(localTx, []);
         let synced = false;
-        let finalTx: Transaction = localTx;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            const res = payload.sourceOpenBillId
-              ? await apiClient.updateOrder(orderId, body as Parameters<typeof apiClient.updateOrder>[1])
-              : await apiClient.createOrder(body as Parameters<typeof apiClient.createOrder>[0]);
-            if (res?.order) {
-              finalTx = mapApiOrderToTransaction(res.order);
-              setState((prev) => ({
-                ...prev,
-                transactions: [finalTx, ...prev.transactions.filter((t) => t.id !== finalTx.id)],
-              }));
-            }
+            await pushOrderRowToSupabase(orderRow);
+            markSyncedTimestamp(nowIso);
             synced = true;
-          } catch (err) {
-            if (err instanceof ApiError && err.status === 400) {
-              setState((prev) => ({
-                ...prev,
-                transactions: prev.transactions.filter((t) => t.id !== localTx.id),
-              }));
-              pushToast('Gagal menyimpan transaksi', 'error', err.message);
-              return null;
-            }
+          } catch {
             synced = false;
           }
         }
@@ -1053,7 +927,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: totals.total,
             createdAt: nowIso,
             isDemo,
-            payload: body as unknown as Record<string, unknown>,
+            payload: orderRow as unknown as Record<string, unknown>,
           });
         }
 
@@ -1064,15 +938,15 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             : 'Transaksi berhasil',
           'success',
           synced
-            ? `${finalTx.invoiceNo} · ${customerOrTable}`
-            : `${finalTx.invoiceNo} · Disimpan offline (antre sync)`
+            ? `${localTx.invoiceNo} · Tersimpan di PostgreSQL`
+            : `${localTx.invoiceNo} · Disimpan offline (antre sync)`
         );
-        return finalTx;
+        return localTx;
       } finally {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, activeShift, isOnline, state.openBills, queueMutation, pushToast]
+    [isSubmitting, activeShift, state.openBills, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const saveOpenBill = useCallback(
@@ -1114,42 +988,12 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           openBills: [localBill, ...prev.openBills.filter((b) => b.id !== billId)],
         }));
 
-        const apiItems = toApiOrderItems(localBill.items);
-        const body = payload.existingBillId
-          ? {
-              status: 'OPEN' as const,
-              order_type: payload.orderType,
-              customer_or_table: tableOrName,
-              discount_type: payload.discountType,
-              discount_value: payload.discountValue,
-              note: payload.note.trim(),
-              items: apiItems,
-            }
-          : {
-              id: billId,
-              idempotency_key: generateUuid(),
-              invoice_no: billCode,
-              status: 'OPEN' as const,
-              shift_id: activeShift?.id ?? null,
-              order_type: payload.orderType,
-              customer_or_table: tableOrName,
-              discount_type: payload.discountType,
-              discount_value: payload.discountValue,
-              payment_method: null,
-              note: payload.note.trim(),
-              is_demo: isDemo,
-              created_at: nowIso,
-              items: apiItems,
-            };
-
+        const orderRow = buildOrderRowFromOpenBill(localBill, activeShift?.id ?? null);
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            if (payload.existingBillId) {
-              await apiClient.updateOrder(billId, body);
-            } else {
-              await apiClient.createOrder(body as Parameters<typeof apiClient.createOrder>[0]);
-            }
+            await pushOrderRowToSupabase(orderRow);
+            markSyncedTimestamp(nowIso);
             synced = true;
           } catch {
             synced = false;
@@ -1165,7 +1009,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: totals.total,
             createdAt: nowIso,
             isDemo,
-            payload: body as unknown as Record<string, unknown>,
+            payload: orderRow as unknown as Record<string, unknown>,
           });
         }
 
@@ -1179,7 +1023,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, activeShift, isOnline, state.openBills, queueMutation, pushToast]
+    [isSubmitting, activeShift, state.openBills, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const deleteOpenBill = useCallback(
@@ -1193,9 +1037,10 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           openBills: prev.openBills.filter((b) => b.id !== billId),
         }));
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.deleteOrder(billId);
+            await cancelOpenBillInSupabase(billId);
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -1206,7 +1051,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             queueId: generateUuid(),
             action: 'DELETE_ORDER',
             entityId: billId,
-            label: `Hapus Bill ${target?.tableOrName ?? ''}`,
+            label: `Batalkan Open Bill ${target?.tableOrName ?? ''}`,
             amount: 0,
             createdAt: new Date().toISOString(),
             isDemo,
@@ -1219,7 +1064,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [state.openBills, isOnline, queueMutation, pushToast]
+    [state.openBills, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const voidTransaction = useCallback(
@@ -1261,6 +1106,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         const payId = generateUuid();
         const nextPaid = tx.paidAmount + payVal;
         const nextStatus = nextPaid >= tx.total ? 'paid' : 'partial';
+        const paidAtIso = nextStatus === 'paid' ? nowIso : tx.paidAt ?? null;
 
         const localPayment: KasbonPayment = {
           id: payId,
@@ -1275,74 +1121,53 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           isDemo,
         };
 
-        const paidAtIso = nextStatus === 'paid' ? nowIso : tx.paidAt ?? null;
+        const updatedTx: Transaction = {
+          ...tx,
+          paidAmount: nextPaid,
+          kasbonStatus: nextStatus,
+          paidAt: paidAtIso,
+          settlementMethod: method,
+        };
+
+        const allPaymentsForTx = [
+          localPayment,
+          ...state.kasbonPayments.filter((p) => p.transactionId === tx.id),
+        ];
+
         setState((prev) => ({
           ...prev,
           kasbonPayments: [localPayment, ...prev.kasbonPayments],
-          transactions: prev.transactions.map((t) =>
-            t.id === tx.id
-              ? {
-                  ...t,
-                  paidAmount: nextPaid,
-                  kasbonStatus: nextStatus,
-                  paidAt: paidAtIso,
-                  settlementMethod: method,
-                }
-              : t
-          ),
+          transactions: prev.transactions.map((t) => (t.id === tx.id ? updatedTx : t)),
         }));
 
-        const body = {
-          id: payId,
-          idempotency_key: generateUuid(),
-          order_id: tx.id,
-          amount: payVal,
-          method,
-          shift_id: activeShift?.id ?? null,
-          note: note?.trim() || '',
-          is_demo: isDemo,
-        };
-
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            const res = await apiClient.createKasbonPayment(body);
-            if (res?.payment) {
-              const serverPayment = mapApiKasbonPayment(res.payment);
-              setState((prev) => ({
-                ...prev,
-                kasbonPayments: [
-                  serverPayment,
-                  ...prev.kasbonPayments.filter((p) => p.id !== localPayment.id && p.id !== serverPayment.id),
-                ],
-                transactions: prev.transactions.map((t) =>
-                  t.id === tx.id
-                    ? {
-                        ...t,
-                        paidAmount: res.order_paid_amount ?? nextPaid,
-                        kasbonStatus: res.order_kasbon_status ?? nextStatus,
-                        paidAt: res.paid_at ?? paidAtIso,
-                        settlementMethod: res.settlement_method ?? method,
-                      }
-                    : t
-                ),
-              }));
-            }
+            await pushKasbonSettlementToSupabase({
+              payment: localPayment,
+              updatedTransaction: updatedTx,
+              allPaymentsForTx,
+            });
+            markSyncedTimestamp(nowIso);
             synced = true;
           } catch {
             synced = false;
           }
         }
+
         if (!synced) {
           queueMutation({
             queueId: generateUuid(),
-            action: 'KASBON_PAYMENT',
+            action: 'SETTLE_KASBON',
             entityId: payId,
             label: `Bayar Kasbon ${tx.customerOrTable}`,
             amount: payVal,
             createdAt: nowIso,
             isDemo,
-            payload: body,
+            payload: {
+              ...localPayment,
+              order_id: tx.id,
+            } as unknown as Record<string, unknown>,
           });
         }
 
@@ -1359,7 +1184,15 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, state.transactions, activeShift, isOnline, queueMutation, pushToast]
+    [
+      isSubmitting,
+      state.transactions,
+      state.kasbonPayments,
+      activeShift,
+      markSyncedTimestamp,
+      queueMutation,
+      pushToast,
+    ]
   );
 
   // --- SHIFTS & CASHBOOK ---
@@ -1395,19 +1228,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           activeShiftId: shiftId,
         }));
 
-        const body = {
-          id: shiftId,
-          cashier_name: safeName,
-          shift_type: resolvedType,
-          opening_cash: safeOpening,
-          opened_at: nowIso,
-          is_demo: isDemo,
-        };
-
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.openShift(body);
+            await pushShiftToSupabase(localShift, isDemo);
+            markSyncedTimestamp(nowIso);
             synced = true;
           } catch {
             synced = false;
@@ -1416,13 +1241,20 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         if (!synced) {
           queueMutation({
             queueId: generateUuid(),
-            action: 'OPEN_SHIFT',
+            action: 'UPSERT_SHIFT',
             entityId: shiftId,
             label: `Buka Shift ${safeName}`,
             amount: safeOpening,
             createdAt: nowIso,
             isDemo,
-            payload: body,
+            payload: {
+              id: shiftId,
+              cashier_name: safeName,
+              shift_type: resolvedType,
+              opening_cash: safeOpening,
+              opened_at: nowIso,
+              is_demo: isDemo,
+            },
           });
         }
 
@@ -1432,7 +1264,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, state.settings.defaultShiftType, isOnline, queueMutation, pushToast]
+    [isSubmitting, state.settings.defaultShiftType, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const closeShift = useCallback(
@@ -1461,16 +1293,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           activeShiftId: null,
         }));
 
-        const body = {
-          actual_closing_cash: safeActual,
-          notes: notes.trim(),
-          closed_at: nowIso,
-        };
-
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.closeShift(activeShift.id, body);
+            await pushShiftToSupabase(closed, isDemo);
+            markSyncedTimestamp(nowIso);
             synced = true;
           } catch {
             synced = false;
@@ -1485,7 +1312,13 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: safeActual,
             createdAt: nowIso,
             isDemo,
-            payload: body,
+            payload: {
+              actual_closing_cash: safeActual,
+              expected_closing_cash: summary.expectedClosingCash,
+              difference: diff,
+              notes: notes.trim(),
+              closed_at: nowIso,
+            },
           });
         }
 
@@ -1505,7 +1338,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [activeShift, isSubmitting, getShiftSummary, isOnline, queueMutation, pushToast]
+    [activeShift, isSubmitting, getShiftSummary, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const addCashEntry = useCallback(
@@ -1542,33 +1375,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           cashEntries: [localEntry, ...prev.cashEntries],
         }));
 
-        const body = {
-          id,
-          idempotency_key: generateUuid(),
-          type: entry.type,
-          category: entry.category,
-          description: desc,
-          amount,
-          payment_source: entry.paymentSource,
-          shift_id: activeShift?.id ?? null,
-          is_demo: isDemo,
-          created_at: nowIso,
-        };
-
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            const res = await apiClient.createExpense(body);
-            if (res?.expense) {
-              const serverExp = mapApiExpense(res.expense);
-              setState((prev) => ({
-                ...prev,
-                cashEntries: [
-                  serverExp,
-                  ...prev.cashEntries.filter((e) => e.id !== localEntry.id && e.id !== serverExp.id),
-                ],
-              }));
-            }
+            await pushCashFlowToSupabase(localEntry, isDemo);
+            markSyncedTimestamp(nowIso);
             synced = true;
           } catch {
             synced = false;
@@ -1577,13 +1388,13 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         if (!synced) {
           queueMutation({
             queueId: generateUuid(),
-            action: 'CREATE_EXPENSE',
+            action: 'CREATE_CASH_FLOW',
             entityId: id,
             label: `${entry.type === 'expense' ? 'Biaya' : 'Kas Masuk'}: ${desc}`,
             amount,
             createdAt: nowIso,
             isDemo,
-            payload: body,
+            payload: buildCashFlowRow(localEntry, isDemo) as unknown as Record<string, unknown>,
           });
         }
 
@@ -1598,7 +1409,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, activeShift, isOnline, queueMutation, pushToast]
+    [isSubmitting, activeShift, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const deleteCashEntry = useCallback(
@@ -1637,27 +1448,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           };
         });
 
-        const payload: Omit<ApiMenu, 'created_at' | 'updated_at'> & { id: string } = {
-          id,
-          name: item.name,
-          category: item.category,
-          sort_order: item.sortOrder ?? 0,
-          sell_price: item.sellPrice,
-          hpp: item.hpp,
-          modifier_type: item.modifierType,
-          modifier_group: item.modifierType,
-          image_key: item.imageKey,
-          ...('imageUrl' in item ? { image_url: item.imageUrl ?? null } : {}),
-          is_best_seller: Boolean(item.isBestSeller),
-          is_available: item.isAvailable,
-          is_quick_checkout: Boolean(item.isQuickCheckout),
-          is_demo: isDemo,
-        };
-
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.createMenu(payload);
+            await pushMenusToSupabase([localItem], isDemo);
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -1672,7 +1467,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: item.sellPrice,
             createdAt: new Date().toISOString(),
             isDemo,
-            payload,
+            payload: localItem as unknown as Record<string, unknown>,
           });
         }
 
@@ -1682,7 +1477,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, isOnline, queueMutation, pushToast]
+    [isSubmitting, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const toggleMenuAvailability = useCallback(
@@ -1742,7 +1537,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         const newQuickIds: string[] = [];
 
         const nextMenusMap = new Map<string, MenuItem>(state.menu.map((m) => [m.id, m]));
-        const apiItems: (Omit<ApiMenu, 'created_at' | 'updated_at'> & { id: string })[] = [];
+        const changedMenus: MenuItem[] = [];
 
         for (const row of rows) {
           if (row.status !== 'valid') continue;
@@ -1781,22 +1576,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             };
             nextMenusMap.set(existing.id, updatedItem);
             if (wantQuick) newQuickIds.push(existing.id);
-            apiItems.push({
-              id: existing.id,
-              name: updatedItem.name,
-              category: updatedItem.category,
-              sort_order: updatedItem.sortOrder ?? 0,
-              sell_price: updatedItem.sellPrice,
-              hpp: updatedItem.hpp,
-              modifier_type: updatedItem.modifierType,
-              modifier_group: updatedItem.modifierType,
-              image_key: updatedItem.imageKey,
-              ...(row.hasImageUrlColumn && row.imageUrl !== null ? { image_url: row.imageUrl } : {}),
-              is_best_seller: Boolean(updatedItem.isBestSeller),
-              is_available: updatedItem.isAvailable,
-              is_quick_checkout: Boolean(updatedItem.isQuickCheckout),
-              is_demo: isDemo,
-            });
+            changedMenus.push(updatedItem);
             updated += 1;
           } else {
             const newId = generateUuid();
@@ -1818,27 +1598,11 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             existingByKey.set(matchKey, createdItem);
             nextMenusMap.set(newId, createdItem);
             if (wantQuick) newQuickIds.push(newId);
-            apiItems.push({
-              id: newId,
-              name: createdItem.name,
-              category: createdItem.category,
-              sort_order: createdItem.sortOrder ?? 0,
-              sell_price: createdItem.sellPrice,
-              hpp: createdItem.hpp,
-              modifier_type: createdItem.modifierType,
-              modifier_group: createdItem.modifierType,
-              image_key: createdItem.imageKey,
-              image_url: createdItem.imageUrl ?? null,
-              is_best_seller: Boolean(createdItem.isBestSeller),
-              is_available: createdItem.isAvailable,
-              is_quick_checkout: Boolean(createdItem.isQuickCheckout),
-              is_demo: isDemo,
-            });
+            changedMenus.push(createdItem);
             inserted += 1;
           }
         }
 
-        // Keep existing quick checkout selections if Excel didn't specify any, otherwise merge capped to 3
         const finalQuickIds =
           newQuickIds.length > 0
             ? Array.from(new Set([...newQuickIds, ...state.settings.quickCheckoutMenuIds])).slice(0, 3)
@@ -1866,70 +1630,52 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         }));
 
         let synced = false;
-        if (isOnline && apiItems.length > 0) {
+        if (canPushToSupabaseNow() && changedMenus.length > 0) {
           try {
-            const res = await apiClient.bulkImportMenus({
-              is_demo: isDemo,
-              duplicate_mode: duplicateMode,
-              items: apiItems,
-            });
-            if (res.menus?.length) {
-              const serverMap = new Map(res.menus.map((m) => [m.id, mapApiMenu(m)]));
-              setState((prev) => ({
-                ...prev,
-                menu: prev.menu.map((m) => serverMap.get(m.id) ?? m),
-              }));
+            if (settingsChanged) {
+              await pushSettingsToSupabase(nextSettings);
             }
+            await pushMenusToSupabase(changedMenus, isDemo);
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
           }
         }
 
-        if (!synced && apiItems.length > 0) {
-          for (const item of apiItems) {
+        if (!synced && changedMenus.length > 0) {
+          for (const item of changedMenus) {
             queueMutation({
               queueId: generateUuid(),
               action: 'UPSERT_MENU',
               entityId: item.id,
               label: `Menu: ${item.name}`,
-              amount: item.sell_price,
+              amount: item.sellPrice,
               createdAt: new Date().toISOString(),
               isDemo,
-              payload: item,
+              payload: item as unknown as Record<string, unknown>,
             });
           }
         }
 
-        if (settingsChanged) {
-          let settingsSynced = false;
-          if (isOnline) {
-            try {
-              await apiClient.updateSettings(nextSettings);
-              settingsSynced = true;
-            } catch {
-              settingsSynced = false;
-            }
-          }
-          if (!settingsSynced) {
-            queueMutation({
-              queueId: generateUuid(),
-              action: 'UPSERT_SETTINGS',
-              entityId: 'default',
-              label: 'Pengaturan Kategori & Quick Menu',
-              amount: 0,
-              createdAt: new Date().toISOString(),
-              isDemo: false,
-              payload: { settings: nextSettings },
-            });
-          }
+        if (settingsChanged && !synced) {
+          queueMutation({
+            queueId: generateUuid(),
+            action: 'UPSERT_SETTINGS',
+            entityId: 'default',
+            label: 'Pengaturan Kategori & Quick Menu',
+            amount: 0,
+            createdAt: new Date().toISOString(),
+            isDemo: false,
+            payload: { settings: nextSettings },
+          });
         }
 
         const descParts = [
           addedCatCount > 0 ? `+${addedCatCount} kategori baru` : '',
           skipped > 0 ? `${skipped} dilewati` : '',
           quickCapped ? 'tombol cepat dibatasi 3 menu pertama' : '',
-          !synced && apiItems.length > 0 ? 'masuk antrean offline' : '',
+          !synced && changedMenus.length > 0 ? 'masuk antrean offline' : '',
         ].filter(Boolean);
 
         pushToast(
@@ -1943,7 +1689,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, isOnline, state.menu, state.settings, queueMutation, pushToast]
+    [isSubmitting, state.menu, state.settings, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const deleteMenuItem = useCallback(
@@ -1961,9 +1707,10 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           },
         }));
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.deleteMenu(menuId);
+            await deleteMenuInSupabase(menuId);
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -1987,7 +1734,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [state.menu, isOnline, queueMutation, pushToast]
+    [state.menu, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const createModifierItem = useCallback(
@@ -2014,24 +1761,18 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           isAvailable: true,
           isDemo,
         };
-        setModifiers((prev) => [...prev, mod]);
-
-        const payload = {
-          id,
-          group_name: mod.groupName,
-          modifier_type: mod.modifierType,
-          label: mod.label,
-          price_delta: mod.priceDelta,
-          hpp_delta: mod.hppDelta,
-          sort_order: mod.sortOrder,
-          is_available: true,
-          is_demo: isDemo,
-        };
+        const nextMods = [...modifiers, mod];
+        setModifiers(nextMods);
 
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.createModifier(payload);
+            await pushSettingsToSupabase(
+              state.settings,
+              isDemo ? undefined : nextMods,
+              isDemo ? nextMods : undefined
+            );
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -2046,7 +1787,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: mod.priceDelta,
             createdAt: new Date().toISOString(),
             isDemo,
-            payload,
+            payload: mod as unknown as Record<string, unknown>,
           });
         }
         pushToast('Topping ditambahkan', 'success', mod.label);
@@ -2055,7 +1796,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, modifiers.length, isOnline, queueMutation, pushToast]
+    [isSubmitting, modifiers, state.settings, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const updateModifierItem = useCallback(
@@ -2078,24 +1819,18 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
           ...current,
           ...patch,
         };
-        setModifiers((prev) => prev.map((m) => (m.id === id ? updated : m)));
-
-        const payload = {
-          id,
-          group_name: updated.groupName ?? 'mie',
-          modifier_type: updated.modifierType ?? 'mie_egg',
-          label: updated.label,
-          price_delta: updated.priceDelta,
-          hpp_delta: updated.hppDelta,
-          sort_order: updated.sortOrder ?? 0,
-          is_available: updated.isAvailable !== false,
-          is_demo: isDemo,
-        };
+        const nextMods = modifiers.map((m) => (m.id === id ? updated : m));
+        setModifiers(nextMods);
 
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.createModifier(payload);
+            await pushSettingsToSupabase(
+              state.settings,
+              isDemo ? undefined : nextMods,
+              isDemo ? nextMods : undefined
+            );
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -2110,7 +1845,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
             amount: updated.priceDelta,
             createdAt: new Date().toISOString(),
             isDemo,
-            payload,
+            payload: updated as unknown as Record<string, unknown>,
           });
         }
         pushToast('Topping diperbarui', 'success');
@@ -2119,7 +1854,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [modifiers, isOnline, queueMutation, pushToast]
+    [modifiers, state.settings, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const deleteModifierItem = useCallback(
@@ -2128,11 +1863,17 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       try {
         const isDemo = isDemoRef.current;
         const target = modifiers.find((m) => m.id === id);
-        setModifiers((prev) => prev.filter((m) => m.id !== id));
+        const nextMods = modifiers.filter((m) => m.id !== id);
+        setModifiers(nextMods);
         let synced = false;
-        if (isOnline) {
+        if (canPushToSupabaseNow()) {
           try {
-            await apiClient.deleteModifier(id);
+            await pushSettingsToSupabase(
+              state.settings,
+              isDemo ? undefined : nextMods,
+              isDemo ? nextMods : undefined
+            );
+            markSyncedTimestamp();
             synced = true;
           } catch {
             synced = false;
@@ -2156,10 +1897,10 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         setIsSubmitting(false);
       }
     },
-    [modifiers, isOnline, queueMutation, pushToast]
+    [modifiers, state.settings, markSyncedTimestamp, queueMutation, pushToast]
   );
 
-  // --- LOCAL-MERGED REPORTING ---
+  // --- REAL-TIME WIB REPORTING (Directly from synced Supabase + local state) ---
   const fetchReportSummary = useCallback(
     async (params: {
       start?: string;
@@ -2171,25 +1912,7 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       const demo = isDemoRef.current;
       const startKey = params.startKey ?? '';
       const endKey = params.endKey ?? '';
-      const pendingCount = loadQueue().filter((q) => q.isDemo === demo).length;
 
-      // Always fetch fresh from Cloud SQL when online and queue is fully synced
-      if (isOnline && pendingCount === 0) {
-        try {
-          const remote = await apiClient.getReportSummary({
-            start: params.start,
-            end: params.end,
-            shift_id: params.shift_id,
-            is_demo: demo,
-          });
-          saveReportSnapshot(demo, startKey, endKey, remote);
-          return remote;
-        } catch {
-          // Fall through cleanly to local-merged report
-        }
-      }
-
-      // Local-merged report: accurate real-time metrics from state (Cloud SQL snapshot + pending local mutations)
       const localSummary = buildLocalReportSummary({
         transactions: state.transactions,
         cashEntries: state.cashEntries,
@@ -2199,17 +1922,18 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
         isDemo: demo,
       });
 
-      // Keep cached snapshot if local state happens to be uninitialized while server snapshot existed
-      const cached = loadReportSnapshot(demo, startKey, endKey);
-      if (cached && state.transactions.length === 0 && state.cashEntries.length === 0 && pendingCount === 0) {
-        return cached;
+      if (state.transactions.length > 0 || state.cashEntries.length > 0) {
+        saveReportSnapshot(demo, startKey, endKey, localSummary);
+        return localSummary;
       }
-      return localSummary;
+
+      const cached = loadReportSnapshot(demo, startKey, endKey);
+      return cached ?? localSummary;
     },
-    [isOnline, state.transactions, state.cashEntries]
+    [state.transactions, state.cashEntries]
   );
 
-  // --- SETTINGS (PUT /api/settings + local cache) ---
+  // --- SETTINGS (Direct Supabase UPSERT to store_settings + categories) ---
   const updateSettings = useCallback(
     async (partial: Partial<StoreSettings>) => {
       const merged: StoreSettings = {
@@ -2222,9 +1946,10 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       }));
 
       let synced = false;
-      if (isOnline) {
+      if (canPushToSupabaseNow()) {
         try {
-          await apiClient.updateSettings(merged);
+          await pushSettingsToSupabase(merged);
+          markSyncedTimestamp();
           synced = true;
         } catch {
           synced = false;
@@ -2245,10 +1970,10 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       pushToast(
         'Pengaturan disimpan',
         'success',
-        synced ? 'Tersinkronisasi ke Cloud SQL.' : 'Tersimpan lokal (antre sync).'
+        synced ? 'Tersinkronisasi ke PostgreSQL Cloud.' : 'Tersimpan lokal (antre sync).'
       );
     },
-    [state.settings, isOnline, queueMutation, pushToast]
+    [state.settings, markSyncedTimestamp, queueMutation, pushToast]
   );
 
   const value = useMemo<WarkopContextValue>(
@@ -2264,26 +1989,23 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       isSyncing,
       isOnline,
       isDemoMode,
-      authRequired,
-      currentUser,
       loadError,
       syncQueue,
       connectionConfig,
       lastHealth,
+      lastSyncedAt,
+      nextSyncAt,
       syncVersion,
       refreshAll,
-      handleGoogleSignIn,
-      handleSignOut,
       pushToast,
       dismissToast,
       setDemoMode,
       seedDemoData,
       deleteDemoData,
       updateConnectionConfig,
-      testCloudSqlConnection,
+      testDatabaseConnection,
       syncNow,
       retryQueueItem,
-      removeQueueItem,
       exportEmergencyBackup,
       importEmergencyBackup,
       completeCheckout,
@@ -2319,26 +2041,23 @@ export function WarkopProvider({ children }: { children: React.ReactNode }) {
       isSyncing,
       isOnline,
       isDemoMode,
-      authRequired,
-      currentUser,
       loadError,
       syncQueue,
       connectionConfig,
       lastHealth,
+      lastSyncedAt,
+      nextSyncAt,
       syncVersion,
       refreshAll,
-      handleGoogleSignIn,
-      handleSignOut,
       pushToast,
       dismissToast,
       setDemoMode,
       seedDemoData,
       deleteDemoData,
       updateConnectionConfig,
-      testCloudSqlConnection,
+      testDatabaseConnection,
       syncNow,
       retryQueueItem,
-      removeQueueItem,
       exportEmergencyBackup,
       importEmergencyBackup,
       completeCheckout,

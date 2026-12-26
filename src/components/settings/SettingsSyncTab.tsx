@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Database,
   RefreshCw,
@@ -8,12 +8,46 @@ import {
   Upload,
   CheckCircle2,
   AlertCircle,
-  Trash2,
-  LogIn,
-  LogOut,
+  Eye,
+  EyeOff,
+  Lock,
+  Clock,
+  X,
 } from 'lucide-react';
+import { getEnvSupabaseCredentials } from '../../lib/supabaseClient';
 import { useWarkop } from '../../store/useWarkopStore';
+import type { OfflineQueueItem } from '../../types';
 import { downloadTextFile, formatDateTime, formatRp, getTodayKey } from '../../utils/format';
+import { ModalPortal } from '../ModalPortal';
+
+function formatWibTimeSeconds(iso: string | null): string {
+  if (!iso) return 'Belum pernah';
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Belum pernah';
+    const time = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+      .format(d)
+      .replace(/\./g, ':');
+    return `${time} WIB`;
+  } catch {
+    return 'Belum pernah';
+  }
+}
+
+function formatCountdown(nextSyncAt: number | null, nowMs: number, autoSync: boolean): string {
+  if (!autoSync) return 'Nonaktif';
+  if (!nextSyncAt) return '02:00';
+  const diffSec = Math.max(0, Math.ceil((nextSyncAt - nowMs) / 1000));
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export function SettingsSyncTab() {
   const {
@@ -22,43 +56,61 @@ export function SettingsSyncTab() {
     syncQueue,
     connectionConfig,
     lastHealth,
-    currentUser,
+    lastSyncedAt,
+    nextSyncAt,
     updateConnectionConfig,
-    testCloudSqlConnection,
+    testDatabaseConnection,
     syncNow,
     retryQueueItem,
-    removeQueueItem,
     exportEmergencyBackup,
     importEmergencyBackup,
-    handleGoogleSignIn,
-    handleSignOut,
     pushToast,
   } = useWarkop();
 
-  const [apiUrl, setApiUrl] = useState(connectionConfig.apiBaseUrl);
-  const [apiKey, setApiKey] = useState(connectionConfig.apiKey);
+  const { envUrl, envKey } = getEnvSupabaseCredentials();
+
+  const [supabaseUrl, setSupabaseUrl] = useState(
+    connectionConfig.supabaseUrl || envUrl
+  );
+  const [supabaseAnonKey, setSupabaseAnonKey] = useState(
+    connectionConfig.supabaseAnonKey || envKey
+  );
+  const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [detailItem, setDetailItem] = useState<OfflineQueueItem | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Live 1-second countdown ticker for Auto-Sync (Setiap 2 Menit)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
     updateConnectionConfig({
       ...connectionConfig,
-      apiBaseUrl: apiUrl.trim(),
-      apiKey: apiKey.trim(),
+      supabaseUrl: supabaseUrl.trim().replace(/\/$/, ''),
+      supabaseAnonKey: supabaseAnonKey.trim(),
     });
   };
 
   const handleTest = async () => {
-    // Save current inputs before testing so user sees immediate effect
-    updateConnectionConfig({
-      ...connectionConfig,
-      apiBaseUrl: apiUrl.trim(),
-      apiKey: apiKey.trim(),
-    });
+    // Save current inputs silently before testing so test uses latest credentials
+    updateConnectionConfig(
+      {
+        ...connectionConfig,
+        supabaseUrl: supabaseUrl.trim().replace(/\/$/, ''),
+        supabaseAnonKey: supabaseAnonKey.trim(),
+      },
+      { silent: true }
+    );
     setTesting(true);
     try {
-      await testCloudSqlConnection();
+      await testDatabaseConnection();
     } finally {
       setTesting(false);
     }
@@ -85,14 +137,18 @@ export function SettingsSyncTab() {
     e.target.value = '';
   };
 
+  const countdownText = formatCountdown(nextSyncAt, nowMs, connectionConfig.autoSync);
+
   return (
     <div className="space-y-5 min-w-0 overflow-x-hidden">
-      {/* Cloud SQL Connection Form */}
+      {/* Supabase PostgreSQL Direct Connection Form */}
       <section className="rounded-2xl border border-hairline bg-white p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-hairline">
           <div className="flex items-center gap-2">
             <Database className="w-4 h-4 text-crimson" />
-            <h2 className="text-base font-bold text-espresso">Koneksi Backend Cloud SQL</h2>
+            <h2 className="text-base font-bold text-espresso">
+              Koneksi Database Supabase (PostgreSQL)
+            </h2>
           </div>
           <span
             className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
@@ -107,33 +163,64 @@ export function SettingsSyncTab() {
         <form onSubmit={handleSaveConfig} className="space-y-3.5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label htmlFor="cfg-url" className="block text-xs font-semibold text-espresso mb-1">
-                API Base URL (Opsional / Cloud Run)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="cfg-supabase-url" className="block text-xs font-semibold text-espresso">
+                  Supabase Project URL
+                </label>
+                {envUrl && (
+                  <span className="text-[10.5px] font-semibold text-emerald-brand">
+                    Otomatis dari Env
+                  </span>
+                )}
+              </div>
               <input
-                id="cfg-url"
+                id="cfg-supabase-url"
                 type="url"
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                placeholder="Kosongkan untuk server bawaan (atau https://...run.app)"
+                value={supabaseUrl}
+                onChange={(e) => setSupabaseUrl(e.target.value)}
+                placeholder="https://xxxx.supabase.co"
                 className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
               />
             </div>
             <div>
-              <label htmlFor="cfg-key" className="block text-xs font-semibold text-espresso mb-1">
-                API Key (<span className="font-medium">x-api-key</span>)
-              </label>
-              <input
-                id="cfg-key"
-                type="password"
-                autoComplete="off"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Fallback otomatis ke VITE_POS_API_KEY"
-                className="w-full min-h-[44px] rounded-xl border border-hairline px-3.5 text-sm tabular-nums text-espresso focus:border-crimson"
-              />
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="cfg-supabase-key" className="block text-xs font-semibold text-espresso">
+                  Supabase Anon Public Key
+                </label>
+                {envKey && (
+                  <span className="text-[10.5px] font-semibold text-emerald-brand">
+                    Otomatis dari Env
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  id="cfg-supabase-key"
+                  type={showKey ? 'text' : 'password'}
+                  autoComplete="off"
+                  value={supabaseAnonKey}
+                  onChange={(e) => setSupabaseAnonKey(e.target.value)}
+                  placeholder="Fallback otomatis ke VITE_SUPABASE_ANON_KEY"
+                  className="w-full min-h-[44px] rounded-xl border border-hairline pl-3.5 pr-11 text-sm tabular-nums text-espresso focus:border-crimson"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((v) => !v)}
+                  aria-label={showKey ? 'Sembunyikan key' : 'Tampilkan key'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-espresso-muted hover:text-espresso hover:bg-cream cursor-pointer"
+                >
+                  {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
+
+          <p className="text-[11px] text-espresso-muted leading-relaxed">
+            Koneksi langsung ke PostgreSQL Supabase tanpa server perantara. Jika variabel{' '}
+            <span className="font-semibold text-espresso">VITE_SUPABASE_URL</span> &amp;{' '}
+            <span className="font-semibold text-espresso">VITE_SUPABASE_ANON_KEY</span>{' '}
+            terpasang di Vercel, kredensial produksi akan digunakan otomatis sebagai prioritas utama.
+          </p>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
@@ -149,28 +236,8 @@ export function SettingsSyncTab() {
               className="btn-warmindo min-h-[42px] px-4 rounded-xl disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>{testing ? 'Menguji...' : 'Test Koneksi Cloud SQL'}</span>
+              <span>{testing ? 'Menguji...' : 'Test Koneksi Database'}</span>
             </button>
-
-            {currentUser ? (
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="min-h-[42px] px-3.5 rounded-xl border border-hairline bg-white text-xs font-semibold text-espresso-muted hover:text-espresso inline-flex items-center gap-1.5 cursor-pointer ml-auto"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="truncate max-w-[160px]">{currentUser.email || 'Keluar'}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleGoogleSignIn()}
-                className="min-h-[42px] px-3.5 rounded-xl border border-hairline bg-white text-xs font-semibold text-espresso hover:bg-cream inline-flex items-center gap-1.5 cursor-pointer ml-auto"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Masuk Google (Server Bawaan)</span>
-              </button>
-            )}
           </div>
         </form>
 
@@ -188,47 +255,73 @@ export function SettingsSyncTab() {
               ) : (
                 <AlertCircle className="w-4 h-4 text-amber-brand shrink-0" />
               )}
-              <span className="font-semibold truncate">{lastHealth.message}</span>
+              <span className="font-semibold break-words">{lastHealth.message}</span>
             </div>
-            <span className="font-bold tabular-nums shrink-0">
-              {lastHealth.latencyMs} ms
-            </span>
+            {lastHealth.latencyMs > 0 && (
+              <span className="font-bold tabular-nums shrink-0">
+                {lastHealth.latencyMs} ms
+              </span>
+            )}
           </div>
         )}
       </section>
 
-      {/* Sync Monitor & Queue */}
+      {/* Sync Monitor & Zero-Delete Queue */}
       <section className="rounded-2xl border border-hairline bg-white overflow-hidden">
-        <div className="p-5 border-b border-hairline flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-espresso">
-              Monitor Sinkronisasi Offline ({syncQueue.length} Antrean)
-            </h2>
-            <p className="text-xs text-espresso-muted mt-0.5">
-              Mutasi diproses satu per satu secara berurutan (Strict FIFO) agar relasi shift &amp; order di PostgreSQL selalu valid.
-            </p>
+        <div className="p-5 border-b border-hairline space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-espresso">
+                Monitor Sinkronisasi Offline ({syncQueue.length} Antrean)
+              </h2>
+              <p className="text-xs text-espresso-muted mt-0.5">
+                Mutasi diproses berurutan (Strict FIFO) &amp; sinkron dua arah otomatis setiap 2 menit ke PostgreSQL Cloud.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-espresso cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={connectionConfig.autoSync}
+                  onChange={(e) =>
+                    updateConnectionConfig({ ...connectionConfig, autoSync: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-crimson"
+                />
+                <span>Auto-Sync (Setiap 2 Menit)</span>
+              </label>
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={() => void syncNow()}
+                className="btn-warmindo min-h-[40px] px-4 rounded-xl disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-espresso mr-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={connectionConfig.autoSync}
-                onChange={(e) =>
-                  updateConnectionConfig({ ...connectionConfig, autoSync: e.target.checked })
-                }
-                className="w-4 h-4 accent-crimson"
-              />
-              <span>Auto-Sync</span>
-            </label>
-            <button
-              type="button"
-              disabled={isSyncing}
-              onClick={() => void syncNow()}
-              className="btn-warmindo min-h-[40px] px-4 rounded-xl disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
-            </button>
+
+          {/* Live Sync Timestamp & 2-Minute Countdown */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-cream/70 border border-hairline px-3.5 py-2 text-[11.5px] text-espresso-muted tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Clock className="w-3.5 h-3.5 text-crimson shrink-0" />
+              <span>
+                Sinkron terakhir:{' '}
+                <strong className="text-espresso font-semibold">
+                  {formatWibTimeSeconds(lastSyncedAt)}
+                </strong>
+              </span>
+              <span aria-hidden="true">•</span>
+              <span>
+                Berikutnya dalam:{' '}
+                <strong className="text-espresso font-semibold">{countdownText}</strong>
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-espresso-muted">
+              <Lock className="w-3 h-3 text-amber-brand shrink-0" />
+              <span>Antrean Zero-Delete Aktif</span>
+            </span>
           </div>
         </div>
 
@@ -238,7 +331,14 @@ export function SettingsSyncTab() {
           </div>
         ) : (
           <>
-            {/* Mobile Vertical Card List */}
+            <div className="px-5 py-2.5 bg-gold-soft/60 border-b border-hairline flex items-center gap-2 text-[11px] text-espresso">
+              <Lock className="w-3.5 h-3.5 text-amber-brand shrink-0" />
+              <span>
+                Item antrean tidak dapat dihapus manual agar tidak ada transaksi yang hilang. Item otomatis hilang setelah terkonfirmasi tersimpan di PostgreSQL Cloud.
+              </span>
+            </div>
+
+            {/* Mobile Vertical Card List (Zero-Delete: Retry + Detail only) */}
             <div className="md:hidden divide-y divide-hairline">
               {syncQueue.map((q) => (
                 <div key={q.queueId} className="p-4 space-y-2.5">
@@ -276,19 +376,18 @@ export function SettingsSyncTab() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        disabled={isSyncing}
-                        onClick={() => void retryQueueItem(q.queueId)}
-                        className="min-h-[40px] px-3 rounded-xl border border-hairline bg-white text-espresso text-xs font-semibold hover:bg-cream cursor-pointer"
+                        onClick={() => setDetailItem(q)}
+                        className="min-h-[38px] px-3 rounded-xl border border-hairline bg-cream text-espresso text-xs font-semibold hover:bg-cream-dark cursor-pointer"
                       >
-                        Retry
+                        Detail
                       </button>
                       <button
                         type="button"
-                        onClick={() => removeQueueItem(q.queueId)}
-                        aria-label="Hapus dari antrean"
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
+                        disabled={isSyncing}
+                        onClick={() => void retryQueueItem(q.queueId)}
+                        className="min-h-[38px] px-3 rounded-xl border border-crimson/30 bg-white text-crimson text-xs font-bold hover:bg-crimson-soft disabled:opacity-50 cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        Retry
                       </button>
                     </div>
                   </div>
@@ -296,30 +395,30 @@ export function SettingsSyncTab() {
               ))}
             </div>
 
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            {/* Desktop Table — Full padding & horizontal scroll container so left column never clips */}
+            <div className="hidden md:block w-full overflow-x-auto px-1">
+              <table className="w-full min-w-[700px] text-left text-xs">
                 <thead className="bg-cream border-b border-hairline text-espresso-muted">
                   <tr>
-                    <th className="py-2.5 px-4 font-semibold">Jenis Aksi</th>
-                    <th className="py-2.5 px-4 font-semibold">Label / Meja</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Nominal</th>
-                    <th className="py-2.5 px-4 font-semibold">Waktu WIB</th>
-                    <th className="py-2.5 px-4 font-semibold">Status</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
+                    <th className="py-3 px-4 font-semibold whitespace-nowrap">Jenis Aksi</th>
+                    <th className="py-3 px-4 font-semibold">Label / Meja</th>
+                    <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">Nominal</th>
+                    <th className="py-3 px-4 font-semibold whitespace-nowrap">Waktu WIB</th>
+                    <th className="py-3 px-4 font-semibold whitespace-nowrap">Status</th>
+                    <th className="py-3 px-4 font-semibold text-right whitespace-nowrap">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   {syncQueue.map((q) => (
-                    <tr key={q.queueId} className="hover:bg-cream/40">
+                    <tr key={q.queueId} className="hover:bg-cream/40 align-top">
                       <td className="py-3 px-4 tabular-nums font-semibold text-espresso whitespace-nowrap">
                         {q.action}
-                        {q.isDemo && <span className="ml-1.5 text-amber-brand">(DEMO)</span>}
+                        {q.isDemo && <span className="ml-1.5 text-amber-brand font-bold">(DEMO)</span>}
                       </td>
-                      <td className="py-3 px-4 text-espresso">
-                        <p className="font-semibold">{q.label}</p>
+                      <td className="py-3 px-4 text-espresso min-w-[200px]">
+                        <p className="font-semibold break-words">{q.label}</p>
                         {q.errorMessage && (
-                          <p className="text-[11px] text-crimson mt-0.5">{q.errorMessage}</p>
+                          <p className="text-[11px] text-crimson mt-0.5 break-words">{q.errorMessage}</p>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
@@ -338,22 +437,21 @@ export function SettingsSyncTab() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             disabled={isSyncing}
                             onClick={() => void retryQueueItem(q.queueId)}
-                            className="px-2.5 py-1 rounded-lg border border-hairline bg-white text-espresso font-semibold hover:bg-cream cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-crimson/30 bg-white text-crimson font-bold hover:bg-crimson-soft disabled:opacity-50 cursor-pointer"
                           >
                             Retry
                           </button>
                           <button
                             type="button"
-                            onClick={() => removeQueueItem(q.queueId)}
-                            aria-label="Hapus dari antrean"
-                            className="p-1.5 rounded-lg text-espresso-muted hover:text-crimson hover:bg-crimson-soft cursor-pointer"
+                            onClick={() => setDetailItem(q)}
+                            className="px-2.5 py-1.5 rounded-lg border border-hairline bg-cream text-espresso font-semibold hover:bg-cream-dark cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            Detail
                           </button>
                         </div>
                       </td>
@@ -398,6 +496,118 @@ export function SettingsSyncTab() {
           />
         </div>
       </section>
+
+      {/* Read-Only Queue Detail Modal */}
+      {detailItem && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-espresso/60 p-0 md:p-4 animate-fade-in"
+            onClick={() => setDetailItem(null)}
+          >
+            <div
+              className="w-full md:max-w-lg bg-white rounded-t-3xl md:rounded-2xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="md:hidden w-10 h-1.5 bg-hairline rounded-full mx-auto mt-3 shrink-0" />
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-hairline">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-espresso truncate">Detail Item Antrean</h3>
+                  <p className="text-[11px] text-espresso-muted tabular-nums mt-0.5 truncate">
+                    {detailItem.action} · {detailItem.isDemo ? 'Mode Demo' : 'Mode Produksi'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailItem(null)}
+                  aria-label="Tutup detail"
+                  className="p-2 rounded-xl text-espresso-muted hover:bg-cream-dark cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4 text-xs">
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-hairline bg-cream/50 p-3.5">
+                  <div>
+                    <p className="text-[11px] text-espresso-muted">Label</p>
+                    <p className="font-bold text-espresso mt-0.5 break-words">{detailItem.label}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-espresso-muted">Nominal</p>
+                    <p className="font-bold text-espresso tabular-nums mt-0.5">
+                      {detailItem.amount > 0 ? formatRp(detailItem.amount) : '-'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-espresso-muted">Waktu Dibuat (WIB)</p>
+                    <p className="font-semibold text-espresso tabular-nums mt-0.5">
+                      {formatDateTime(detailItem.createdAt)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-espresso-muted">Percobaan Kirim</p>
+                    <p className="font-semibold text-espresso tabular-nums mt-0.5">
+                      {detailItem.attempts} kali ·{' '}
+                      <span
+                        className={
+                          detailItem.status === 'failed' ? 'text-crimson font-bold' : 'text-amber-brand font-bold'
+                        }
+                      >
+                        {detailItem.status === 'failed' ? 'Gagal' : 'Pending'}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-[11px] text-espresso-muted">ID Entitas</p>
+                    <p className="font-medium text-espresso tabular-nums break-all mt-0.5">
+                      {detailItem.entityId}
+                    </p>
+                  </div>
+                </div>
+
+                {detailItem.errorMessage && (
+                  <div className="rounded-xl border border-crimson/25 bg-crimson-soft/60 p-3.5 space-y-1">
+                    <p className="font-bold text-crimson">Pesan Error Terakhir</p>
+                    <p className="text-crimson break-words leading-relaxed">
+                      {detailItem.errorMessage}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <p className="font-bold text-espresso">Payload Data (Read-Only)</p>
+                  <pre className="font-sans tabular-nums text-[11px] leading-relaxed bg-cream rounded-xl border border-hairline p-3.5 overflow-x-auto max-h-56 text-espresso whitespace-pre-wrap break-words">
+                    {JSON.stringify(detailItem.payload, null, 2)}
+                  </pre>
+                </div>
+              </div>
+
+              <div className="shrink-0 bg-white border-t border-hairline p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDetailItem(null)}
+                  className="min-h-[44px] px-4 rounded-xl border border-hairline bg-cream text-espresso text-xs font-bold cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={() => {
+                    const targetId = detailItem.queueId;
+                    setDetailItem(null);
+                    void retryQueueItem(targetId);
+                  }}
+                  className="btn-warmindo flex-1 min-h-[44px] rounded-xl disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span>Retry Kirim Sekarang</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

@@ -56,7 +56,7 @@ export function SettingsDemoTab() {
         <div className="rounded-xl border border-emerald-brand/25 bg-emerald-brand/5 px-4 py-3 flex items-start gap-2.5 text-xs text-espresso">
           <ShieldCheck className="w-4 h-4 text-emerald-brand shrink-0 mt-0.5" />
           <span>
-            Status saat ini: <strong>{isDemoMode ? 'DATA DEMO (Uji Coba)' : 'DATA PRODUKSI (Asli)'}</strong> · Penyimpanan demo: {isOnline ? 'Cloud SQL (is_demo = true) & cache lokal terisolasi' : 'Cache lokal terisolasi (offline)'}.
+            Status saat ini: <strong>{isDemoMode ? 'DATA DEMO (Uji Coba)' : 'DATA PRODUKSI (Asli)'}</strong> · Penyimpanan demo: {isOnline ? 'PostgreSQL Supabase (is_demo = true) & cache lokal terisolasi' : 'Cache lokal terisolasi (offline)'}.
           </span>
         </div>
       </section>

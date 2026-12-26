@@ -311,7 +311,7 @@ export function KeuanganView() {
         <div className="inline-flex items-center gap-2 rounded-xl border border-amber-brand/35 bg-gold-soft px-3.5 py-2 text-xs font-semibold text-espresso">
           <CloudOff className="w-4 h-4 text-amber-brand shrink-0" />
           <span>
-            Termasuk +{pendingLocalCount} data lokal (menunggu sync ke Cloud SQL)
+            Termasuk +{pendingLocalCount} data lokal (menunggu sync ke PostgreSQL Cloud)
           </span>
         </div>
       )}

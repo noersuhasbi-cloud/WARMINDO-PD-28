@@ -142,7 +142,7 @@ export function ModifierModal({ item, onClose, onConfirm }: ModifierModalProps) 
           {isMie ? (
             spiceOptions.length === 0 && eggOptions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-hairline bg-cream/60 p-4 text-center text-xs text-espresso-muted">
-                Belum ada opsi modifier mie tersimpan di database Cloud SQL. Pesanan tetap dapat ditambahkan langsung dengan catatan.
+                Belum ada opsi modifier mie tersimpan di database PostgreSQL Cloud. Pesanan tetap dapat ditambahkan langsung dengan catatan.
               </div>
             ) : (
               <>

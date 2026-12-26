@@ -185,7 +185,9 @@ export interface AppState {
 
 export type SyncActionType =
   | 'OPEN_SHIFT'
+  | 'UPSERT_SHIFT'
   | 'UPSERT_SETTINGS'
+  | 'UPSERT_CATEGORY'
   | 'UPSERT_MENU'
   | 'DELETE_MENU'
   | 'UPSERT_MODIFIER'
@@ -193,8 +195,10 @@ export type SyncActionType =
   | 'CREATE_ORDER'
   | 'UPDATE_ORDER'
   | 'DELETE_ORDER'
+  | 'CREATE_CASH_FLOW'
   | 'CREATE_EXPENSE'
   | 'DELETE_EXPENSE'
+  | 'SETTLE_KASBON'
   | 'KASBON_PAYMENT'
   | 'CLOSE_SHIFT';
 
@@ -213,9 +217,12 @@ export interface OfflineQueueItem {
 }
 
 export interface ConnectionConfig {
-  apiBaseUrl: string;
-  apiKey: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
   autoSync: boolean;
+  /** Legacy fields retained solely for backward-compatible localStorage reads */
+  apiBaseUrl?: string;
+  apiKey?: string;
 }
 
 export interface ToastMessage {

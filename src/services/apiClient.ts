@@ -1,7 +1,9 @@
 import { auth } from '../lib/firebase';
+import {
+  loadConnectionConfig as loadSupabaseConnectionConfig,
+  saveConnectionConfig as saveSupabaseConnectionConfig,
+} from '../lib/supabaseClient';
 import type { ConnectionConfig, StoreSettings } from '../types';
-
-const CONFIG_STORAGE_KEY = 'warkop_pd28_connection_config_v1';
 
 export class ApiError extends Error {
   status: number;
@@ -13,32 +15,11 @@ export class ApiError extends Error {
 }
 
 export function loadConnectionConfig(): ConnectionConfig {
-  try {
-    const raw = window.localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ConnectionConfig>;
-      return {
-        apiBaseUrl: typeof parsed.apiBaseUrl === 'string' ? parsed.apiBaseUrl : '',
-        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
-        autoSync: parsed.autoSync !== false,
-      };
-    }
-  } catch {
-    // ignore storage read error
-  }
-  return {
-    apiBaseUrl: '',
-    apiKey: '',
-    autoSync: true,
-  };
+  return loadSupabaseConnectionConfig();
 }
 
 export function saveConnectionConfig(config: ConnectionConfig): void {
-  try {
-    window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
-  } catch {
-    // ignore storage write error
-  }
+  saveSupabaseConnectionConfig(config);
 }
 
 export function getEffectiveConnection() {
@@ -46,8 +27,8 @@ export function getEffectiveConnection() {
   const envUrl = String(import.meta.env.VITE_API_BASE_URL ?? '').trim();
   const envKey = String(import.meta.env.VITE_POS_API_KEY ?? '').trim();
   return {
-    apiBaseUrl: (saved.apiBaseUrl.trim() || envUrl).replace(/\/$/, ''),
-    apiKey: saved.apiKey.trim() || envKey,
+    apiBaseUrl: ((saved.apiBaseUrl ?? '').trim() || envUrl).replace(/\/$/, ''),
+    apiKey: (saved.apiKey ?? '').trim() || envKey,
     autoSync: saved.autoSync,
   };
 }
